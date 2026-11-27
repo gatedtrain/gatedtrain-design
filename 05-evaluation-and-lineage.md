@@ -1,6 +1,6 @@
 # 05. Evaluation and Lineage
 
-**Status:** The design set is at revision 29; this document was last changed in revision 29. The prototype (`gatedtrain` 0.7.2) implements revision 29 except the training-seed unit of revision 20 (05 §3.3). Frozen until G0 closes; deferred items in `open-issues.md`. Proposed sub-design.
+**Status:** The design set is at revision 30; this document was last changed in revision 30. The prototype (`gatedtrain` 0.7.2) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of it and is not yet in a release. Frozen until G0 closes; deferred items in `open-issues.md`. Proposed sub-design.
 
 **Revision:** 9 (2026-11-05); applies R9-5 and R9-6 of the round-3 review (record not published). Revision 8 parent: `design.md` (the overview). Implements overview decisions D10 and D11, the exit procedures referenced in overview §7.1, and the round-2 decisions R8-16 and R8-17 plus the statistical parts of R8-2 and R8-15 (round-2 review record, not published).
 
@@ -589,7 +589,7 @@ Intersection-union per-timestep checks without Holm and prediction bounds on the
 
 Graded independence tiers and a transfer test replaced the shared-backbone exemption; gates became typed, pre-registered tests; turn-gate bootstraps, the "noise band", and "three seeds" were replaced by multiplicity control, fresh selection subsamples, and TOST with at least five seeds; contamination checks became modality-specific, asymmetric, and persisted; deadline masking was removed; detectors were defined; `data_version` became `data_ref` with a durable ledger; lockfiles gained hardware and resolved hashes; reproducibility became statistical re-execution.
 
-## 18. AI-native projects (revisions 21, 23, 25, 27, 28 and 29)
+## 18. AI-native projects (revisions 21, 23, 25, 27, 28, 29 and 30)
 
 An AI-native project turns one goal and one small labelled dataset into a trained model and a report whose claim is
 decided on data the training side never saw. This section defines the project, the stage protocol, the pipeline spec
@@ -599,7 +599,8 @@ the trust backend that holds the seal against an agent with a shell, with signed
 the detection of rootful Docker access by the user's account, the local backend that runs the AI-native path's jobs
 and the keeper's inference container (§18.10), and fixes the rule ids AN-20 to AN-25 and EXT-263. Revision 27 makes the keeper's mode an observed fact, adds the
 same-user keeper that needs no sudo (§18.9, AN-27 to AN-34) and moves the accepted container images into an image lock
-(§18.11, IMG-1 to IMG-9). Revision 29 adds a sudo-free builder of a same-user keeper's eval tree (AN-36). It builds on §3
+(§18.11, IMG-1 to IMG-9). Revision 29 adds a sudo-free builder of a same-user keeper's eval tree (AN-36). Revision 30 adds
+campaigns, several rounds of improving one model against sealed sets that the keeper holds (§18.12, AN-37). It builds on §3
 (gates), §6 (evaluator tiers) and §12 (records). Everything the AI-native path writes is JSON or JSONL with a schema
 id.
 
@@ -721,7 +722,9 @@ adversarial agent could not have read the sealed items or rewritten the records;
   there is no separate channel to the user, and the report lists this in its known limits. Under the keeper the
   confirmation is a signed record the keeper makes (AN-18). After the confirmation any change is an amendment and
   marks the result `post_hoc` (§3.7); a `post_hoc` result cannot produce a PASS headline. The training reward may
-  differ from the deciding scorer and the report states both.
+  differ from the deciding scorer and the report states both. Under the keeper a project's registration holds one superiority clause (revision 30): a
+  `non_inferiority` or `equivalence` clause is registered only by a campaign's own regression and closing tests
+  (§18.12.2).
 - **AN-8 (`evaluate_sealed` isolation and the alpha spend).** `evaluate_sealed` feeds the sealed items to the
   candidate and hands only the per-item records to the scorer; no other output leaves it, so neither the candidate
   nor agent-written code can carry sealed items out or forge records. Each sealed evaluation spends alpha first:
@@ -867,7 +870,7 @@ gatedtrain starts processes on the AI-native path only (the local backend and th
 `ext-*` commands keep printing commands. The budget and the approvals are cooperative, not a guarantee against the
 agent (§18.10). The drivers are not part of step 1; the local backend is defined in revision 25 (§18.10).
 
-### 18.7 Open after revision 29
+### 18.7 Open after revision 30
 
 - **Decided in revision 23 (step 2):** the keeper (§18.9), signed records verified by `report` and `verify` (AN-14),
   the alpha-investing rule and its false-discovery guarantee (§18.5, AN-15), and the scorer library of §18.4 (AN-17).
@@ -882,6 +885,19 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
   prerequisites (AN-32, AN-33); the setup layout file (AN-34); the accepted images are an image lock with provenance in the report (IMG-1 to IMG-9,
   §18.11).
 - **Decided in revision 29:** the eval tree of a same-user keeper is built by a printed user-level script and checked by the keeper's own rule (AN-36); a sudo-free eval tree for a separate-user keeper is not provided.
+- **Decided in revision 30:** campaigns (§18.12, AN-37): a keeper object that runs several rounds against the sealed sets S,
+  C and R with the person's confirmation and per-round approval, the confirmed decoding mode, the campaign's keeper mode,
+  the signed report and `campaign verify`; an ordinary project registers a superiority clause only (AN-7).
+- **Open in revision 30 (campaigns).** The driver does not yet set a per-round GPU budget on the round project (the
+  hours left, capped at 1.5 times the round estimate, campaign design §5.10, the maintainers' record, not published); the keeper's reserve rule uses the
+  driver-reported GPU hours, which are cooperative, and a refused report of them is a warning only. The keeper's default
+  split of the GPU budget (0.8 and 0.5 hours at the plan's anchors) knows no scenario pack, so the
+  person takes the round and closing estimates from the pack. Every campaign test arm runs under the generator's time
+  limit (1,200 s per arm when the pack declares none; a longer one only when it fits the keeper's wait, at most (3,300 s
+  less the GPU wait) / 2 per arm); in a greedy test campaign an arm was killed at 1,211 s, when a trained model ran 1.4 to 1.8 times slower than its base model and a root job was also running on the same GPU (when it started and how much it slowed the arm were not measured), so the sets and the decoding must be planned for a slower trained model and a shared GPU. The GPU hours the agent sees include the keeper's own time on the
+  regression sets, so a round that failed on S can be told from one that failed on R (§18.12.3). The separate-user
+  guarantees of campaigns were tested only in process or with injected kernel answers, never with a real second OS user
+  and keeper.
 - **Step 3b:** the text scenario pack, the GPU end to end through `gatedtrain project`, and one recipe smoke re-run
   under the rootless rules.
 - **Later steps:** the MCP server and the orchestrator (step 4); a hosted keeper; several hosts; installing the
@@ -936,6 +952,7 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
 | IMG-7 to IMG-9 | Image provenance in the report, the keeper's own check, and `verify` | §18.11 |
 | EXT-263 | The launch rules on a rootless host (`rootless = true`) | §18.10 |
 | AN-36 | `setup eval-tree`: the same-user keeper's eval tree built by a printed user-level script (no sudo), checked by `--check` with the keeper's own rule (AN-13) | §18.9 |
+| AN-37 | Campaigns: the arguments, the confirmation and per-round approval, the admission of a round, the waivers, the sets and the report (also AN-6 to AN-8, AN-10, AN-12, AN-14 to AN-18, AN-21, AN-26 to AN-29) | §18.12 |
 | EXT-264 | The host file's owner-side settings (smoke GPU-memory bound, GPU-hour ceiling, layout keys, pack tables), bound by the host configuration hash | §18.10 |
 
 ### 18.9 The keeper (revisions 23, 25 and 27)
@@ -1255,7 +1272,7 @@ rendered from `report.json` alone. Revision 25 extends three rules for the batch
   effective mode, never the keeper's unverified claim), `effective_mode`, `mode_basis` (AN-29) and `mode_sources`
   (`keeper_claim`, `kernel_attestation`, `report`, `receipts`).
 
-**Guarantees.** `KeeperTrust.sealed_guarantee` states (revision 25): "the sealed items, registrations, claims, ledger
+**Guarantees.** `KeeperTrust.sealed_guarantee` states (revision 30, which adds the campaign clause to the revision 25 text): "the sealed items, registrations, claims, ledger
 and per-item records are held by a separate OS user running code the user's account cannot change, and every record is
 signed; the keeper found no rootful Docker or containerd access by the user's account, nor the account in the docker,
 lxd, incus-admin or disk group, when this was stated or at any earlier check on this sealed set (sudo is not checked);
@@ -1263,8 +1280,13 @@ a scenario pack's per-item generator runs the candidate inside the keeper proces
 container of the keeper's own rootless Docker with no network, a read-only root file system and the predictions as its
 only output; either way the candidate is a copy of the model files the keeper hashed, and a model format that
 executes code is refused; an escape from that container through a bug in the inference code or the kernel gives the
-keeper's account; the original data file and the metric confirmation are only as strong as the user's own account; a
-root user, also one reached through sudo, or the keeper's own account can break all of it." When the rootful-access
+keeper's account; a campaign's round set is scored only for the round projects it enrolled and its closing and regression
+sets only by its own operations, within the caps the person confirmed, and the closing set only once, at its close; the
+original data file, the metric confirmation, a campaign's confirmation and its round approvals are only as strong as the
+user's own account; a root user, also one reached through sudo, or the keeper's own account can break all of it." The
+revision 25 text, without the campaign clause and with "the original data file and the metric confirmation" only, is
+stated by every separate-user keeper of gatedtrain 0.5.0 to 0.7.x, and `verify` still accepts it and reads the
+separate-user mode from it. When the rootful-access
 detection (AN-21) is positive now or was at any check on the sealed set, it states instead: "the keeper runs as a
 separate OS user, but the user's account can reach a rootful Docker or containerd daemon or holds a root-equivalent
 group (docker, lxd, incus-admin or disk), or did at a check while this sealed set was in use, and through that can
@@ -1607,6 +1629,162 @@ images into data. Code refers to logical image names (`nemo-rl/tierb`, `nemo-rl/
   NeMo RL patches at start-up, which a rootless host needs because the container's root is the owner and the job drops
   all capabilities). The ID of a source build is host and time specific, so a user's build is accepted only through
   `image add`, and the report says so.
+
+### 18.12 Campaigns (revision 30)
+
+A campaign runs several rounds of improving one model against three kinds of sealed set that the keeper holds: S for the
+rounds, C for one closing test, and R for regression sets. The person confirms the campaign once and approves each
+round; the agent trains the rounds and sees one bit per round. The campaign adds no statistics: the gate library (§3),
+the alpha-investing rule (§18.5) and the five trust stages are unchanged, and each sealed set has its own ledger. This
+section defines the campaign, its rule AN-37, the sets and their sizes, the keeper's ops, what the agent sees, the
+decoding and what the scores estimate, the keeper mode of a campaign, and the closing report.
+
+**AN-37 (campaigns).** A campaign is opened on a target file with a confirmed claim (scorer, direction, round margin and
+closing margin), caps (`max_rounds`, 1 to 8; `max_consecutive_fails`, 1 to `max_rounds`), a GPU budget (above 0 and at
+most 100,000 hours, the same bound EXT-264 puts on the host file's `gpu_cap_h`) and the start model's files (each name 1
+to 255 characters, no path separator, not `.` or `..`, no control character). A campaign id is never a project id at the
+same keeper, and one campaign runs per target set. Every argument is checked and the data are sized before anything is
+stored. The person confirms the campaign once and approves each round, both from the owner uid only; the confirmation
+sentence must name every value the keeper lists for it, the decoding included (§18.12.4). A round opens only when the
+earlier rounds are finished and the keeper admits it: the cap on sealed attempts, the cap on consecutive rounds that
+were not accepted, the wealth of S and of every R set, and a GPU reserve that keeps one more round plus the closing test
+inside the budget. A round's candidate files must have plain names (the same rule as the start files), because they
+become the chain head. The regression check and the closing test run on the model records the keeper kept at `evaluate`;
+after the close nothing more is tested on the campaign's sets. The person's waivers are the regression guard
+(`no_regression_guard` at the open, named in the confirmation sentence) and, at the close, `abandon_pending` and
+`skip_closing_test`, which come from the owner uid only; the report states each. `campaign_approve_round` and
+`campaign_round_open` settle an attempt on S that a crash left open (gated when its per-item records were stored, else
+not passed), so the next round does not wait for the crashed project's `report`; they settle only after the checks that
+do not need the settled round (the owner uid, the arguments, the sentence's campaign and round, a round already opened
+or not the next one, the round's approval, a new project, the campaign's state and its mode policy), so an op refused
+for one of those leaves the attempt open, and admission and the GPU hours the approval sentence names are checked on the settled round, so `campaign_round_open` without an approval is refused with the `approval` field before any admission field. The GPU hours that the round plan, the status and the reserve count include the containers an open attempt on S, C or R already ran (the rows its settle signs), so the status shows the hours rising after each arm's container before the settle, and the settle that `campaign_approve_round` makes does not change the hours the person was shown. A refusal carries the rule and a fix text and never a value derived from a sealed set.
+
+**§18.12.1 Sets, sizes and alpha.** The target file is split by the keeper: S and C each get the rows that the larger of
+two superiority plans needs (S at the round MDE, default 0.05; C at the closing margin plus the round MDE over a null at
+the closing margin, which is the same distance and so the same size), taken in the data hash's order, and together at
+most half of the file's distinct rows; the remaining rows are released as training rows. With the default MDE and the
+usual planning values that is 1,595 items in each of S and C and 6,380 distinct rows in the file. Each R set comes from
+a file of its own, at most 3 per campaign, planned for non-inferiority at its margin (default 0.05: 3,190 rows). When a
+file is smaller than its plan the keeper refuses before anything is stored, and takes it only with
+`accept_inconclusive`, which sizes S and C for the largest effect the rows support and says so in every report (AN-6
+carries over). Each set has its own ledger. S takes at most `max_rounds` granted attempts (a round abandoned before its
+grant takes none). R takes at most `max_rounds` round tests (one per round whose S test passed) and one closing test. C
+takes one test, at the close, and only when a round was accepted. A round is accepted when its S test passed and every R
+set held, tested against the start model (model_0). An R set whose ledger cannot bid at a round test is not tested and
+counts as not held; at the closing test it is not tested either, and the report then cannot be a PASS (headline
+`regression_guard_not_completed`). The headline is one of `PASS`, `no_gain_found`, `closing_test_not_passed`,
+`regression_guard_not_completed`, `regression_not_held` and `closing_test_not_run`; PASS requires the closing test on C
+and the closing test of every R set to pass.
+
+**§18.12.2 Ops, signed kinds and the guarantee clause.** The keeper's campaign ops are `campaign_open`,
+`campaign_add_regression`, `campaign_confirmation_plan`, `campaign_confirm`, `campaign_round_plan`,
+`campaign_approve_round`, `campaign_round_open`, `campaign_round_abandon`, `campaign_check_regression`,
+`campaign_account_gpu`, `campaign_close`, `campaign_status` and `campaign_records`; an enrolled round project also asks
+`campaign_round_base` (the chain head: the file names and hashes the round's baseline must list) and
+`campaign_round_sizes` (the set sizes its `intake_seal` plan shows). The campaign is stored under `campaigns/<hex>/`
+with its document, its rounds, its signed records, `mode_seen.json`, the model records it kept and, after the close, its
+report. The signed kinds are `campaign_open`, `campaign_confirmation`, `round_open` (steps `approval` and `open`),
+`round_result` and `campaign_report`. A campaign's own tests on C and R name `owner {kind: campaign, id}`, a `purpose`
+(`round` or `closing`) and a `round` in place of a project id.
+
+Changes to the existing keeper ops, for an enrolled round project and for ordinary projects:
+
+- A set that belongs to a campaign is evaluated only for a project that is enrolled in one of its rounds, and only on S;
+  C and the R sets are tested by the campaign alone. An enrolled project gets one sealed attempt.
+- The baseline of an enrolled round's attempt must list the chain head's files, checked by file hash at `evaluate`; for
+  the campaign's attempts the baseline cache is keyed by the file hashes, so a new reference to the same files hits it.
+- An enrolled project's registration must carry the campaign's confirmed scorer, parameters, direction and round margin
+  and the campaign's pinned decoding (AN-8), and signs the stronger of its own policy and the campaign's
+  (`require_keeper_mode`, §18.12.5).
+- The `report` of an enrolled project runs the round's regression check and returns a signed `round_result`: the round
+  number, the one `accepted` bit and the alpha numbers of the S ledger's settle; it does not close the set. The `gate`
+  of an enrolled project returns the settle and the round number, no gate summary, and its `status` does not separate
+  FAIL from INCONCLUSIVE.
+- `campaign_check_regression` is refused after the close.
+- The ops that may run several sealed tests in sequence (`SEQUENTIAL_TEST_OPS`: `campaign_check_regression`,
+  `campaign_close` and `report`) make the client wait one long-op deadline per test, so the `report` of every project,
+  campaign or not, waits up to four.
+- An ordinary project's registration must hold one superiority clause (AN-7). A non-inferiority clause is registered
+  only by a campaign's own regression and closing tests; a project can no longer register a `non_inferiority` or
+  `equivalence` clause.
+
+The guarantee text (§18.9, `Guarantees`) gains a campaign clause: "a campaign's round set is scored only for the round
+projects it enrolled and its closing and regression sets only by its own operations, within the caps the person
+confirmed, and the closing set only once, at its close", and it names the campaign's confirmation and round approvals as
+only as strong as the user's own account. A separate-user keeper states the new text for every set, campaign or not;
+`verify` still accepts the revision 25 text, which every separate-user keeper of gatedtrain 0.5.0 to 0.7.x states, and
+reads the separate-user mode from it.
+
+**§18.12.3 What the agent sees.** Per round the agent sees the round's state, one `accepted` bit, the alpha numbers of
+the signed round result, the wealth of S and of C, `r_can_fund` (one bit for all R sets: whether every set's ledger
+could fund a round test and the closing test after it; null when the regression guard was waived) and the GPU hours used
+(the driver-reported ones and the keeper's own, labelled). It is never shown a score, an effect, an interval, FAIL
+against INCONCLUSIVE, a status reason, or which of S or R was the reason a round was not accepted. The signed report at
+the close is the only place where effects and intervals appear. Leakage (an argument, not a proof): S's alpha numbers
+already show per attempt whether S passed, and nothing else about S; whether R held can only be learned for rounds whose
+S test passed, because R is tested only then. The limit of that argument is stated in §18.7: the GPU hours include the
+keeper's own time on the regression sets, so a round that failed on S can be told from one that failed on R.
+
+**§18.12.4 Decoding and the estimand.** `campaign_open` may take a deployment `{sampler, eval_seeds}`. It is checked
+with the registration's own sampler and seed rules, refused before anything is stored when it fails them (under the
+campaign rule), and pinned from the start: the confirmation sentence must name the decoding mode, the temperature and
+the samples per item, and every round, round 1 too, must register that deployment (AN-8). Without a deployment the
+sentence says "decoding mode not pinned until round 1", and the first granted round pins the sampler, the evaluation
+seeds and the samples per item for every later round. The other statistical fields of a round's registration are not
+pinned. The confirmation clause, sampled, reads: "every model answers with sampled decoding (temperature 0.7, top_p 1,
+at most 1,024 new tokens, 4 samples per item under seeds 11, 12, 13, 14); each score is the mean over the 4 samples, an
+estimate of the expected score under this sampler, not a greedy score"; greedy: "every model answers with greedy
+decoding (temperature 0, one sample per item); each score is the greedy decoder's score". The numbers are the
+deployment's, shown exactly.
+
+The campaign report states what its scores estimate: `decoding` holds the pinned deployment, `pinned_by`
+(`confirmation`, `first_round`, or null when no round was granted) and a line, sampled: "decoding: sampled, temperature
+0.7, top_p 1, max_new_tokens 1024, 4 samples per item (seeds 11, 12, 13, 14); scores estimate the expected score under
+this sampler"; greedy: "decoding: greedy, temperature 0, one sample per item"; with no deployment: "decoding: not pinned
+(no round registered a deployment)". The known limit `decoding`, sampled, reads: "sampled decoding: each score is the
+mean of 4 samples per item at temperature 0.7 and estimates the expected score under that sampler as the keeper's
+inference engine runs it; it is not a greedy score and must not be compared with one; the samples are not guaranteed to be bitwise reproducible across runs (one repeated sampled evaluation in a second container differed), so another run may draw a different sample of the same quantity; the interval includes this sampling noise because each item's score already
+contains it; the sampled baseline's draw is cached by file hash and reused across rounds"; greedy: "greedy decoding: the
+score is the greedy decoder's score on the sealed items, not comparable with a sampled score; determinism was checked by
+one control seed in the same container (AN-26), not across processes". The signed text names no scenario pack's numbers,
+because every sampled campaign report carries it. `campaign verify` recomputes the `decoding` block, its line and the
+limit from the deployment that the confirmation and every closing and regression test registered, and refuses a report
+that states another.
+
+**§18.12.5 Keeper mode.** Every campaign op takes the mode the keeper observes for its own connection, never the mode of
+an earlier op. An op that signs, grants or changes the campaign records that mode on S, C and every R set and in
+`campaigns/<hex>/mode_seen.json` (once per mode, never removed); a refused op records no mode; the read-only ops
+(`campaign_status`, `campaign_records`, the plans, `campaign_round_base`, `campaign_round_sizes`) record none.
+`campaign_approve_round` and `campaign_round_open` check the policy without recording the mode before they settle a
+crashed attempt. The campaign's mode is the weakest of its own record, its sets' records and the signed claims on them.
+The policy `require_keeper_mode` (`any` or `separate_user`) is fixed and signed at the open, together with the mode
+observed for the opening connection; a requirement the keeper cannot meet is refused before anything is stored. Every op
+that leads to a sealed test is refused (AN-28) when the mode does not meet the policy, round projects included, whose
+registrations sign the stronger of their own policy and the campaign's. `campaign_round_abandon`, `campaign_account_gpu`
+and a close that runs no test record the mode but are never refused for the policy, because they spend nothing. The
+registrations of the C and R tests sign no mode, since one registration serves every round of a set; each test's claim
+carries the mode. The confirmation, approval, `round_open` and `round_result` records sign no mode; the mode is signed
+in `mode_seen.json`, the claims, the `campaign_open` record and the report.
+
+**§18.12.6 The report and `campaign verify`.** The signed `campaign_report` is `schema_version` 2 (the project report's
+schema is 3). Besides the headline, the claim, the caps, the rounds with their reasons and alpha numbers, the closing
+tests with effects, intervals and power, the exported ledgers of every set, the campaign's own registrations and the GPU
+hours, it states `keeper_mode` (the campaign's weakest mode, so a round project's same-user op on S counts),
+`modes_seen` (each mode with the first time it was recorded) and `require_keeper_mode`. Its guarantee text is that of
+the mode, and in same-user mode the headline line ends with the qualifier that a project report's headline carries. The
+GPU hours are shown with their source: the keeper's own, from its signed records, and the driver-reported ones, which
+are cooperative.
+
+`campaign verify` checks the records against a trust anchor chosen as `verify` chooses one (the keeper's own key with
+the kernel's attestation of its listener, AN-29, a fingerprint from outside, or none) and replays every ledger (AN-15).
+It states the mode with `verify`'s fields. The effective mode is the weakest of the attested claim, the report's mode,
+every round project's evidence and every signed claim. Exit 0 needs an anchor (a keeper under another OS user without
+rootful Docker access, or a fingerprint), a separate-user effective mode (an unknown mode is not one), no report that
+states another guarantee, every round project found, and no warning from a round project's own `verify`. `--accept-mode
+same-user` turns exactly a same-user result into exit 0, with every round project verified and none of unknown mode. The
+campaign's policy, and any round project's, is checked against the evidence whatever the option (AN-28, exit 3). A
+report at any other `schema_version` than 2, or whose mode contradicts its text, its `modes_seen`, a claim it exports or
+the open's policy, is refused (AN-14).
 
 ## Notes for the overview and sibling documents
 
