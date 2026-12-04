@@ -1,6 +1,8 @@
 # gatedtrain, a Composable Post-Training Framework: Overview
 
-**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13) is a draft that no release implements. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revision 32) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+
+**Revision:** 32 (2026-12-04, draft). Fixes the gaps that the first implementation of AN-38 and AN-39 found in revision 31 (the container's view of a baseline from `base_weights`, the value of `MAX_SAMPLED_DRAWS`, where a refusal can happen when a project does not yet know its pack, the pack's label policy at intake, kinds and batch generators, `environment_sha256` for kinds, the asset fingerprint of ancestor directories, a keeper that refuses to start on a failing locked asset) and adds the missing AN-19 text for `gatedtrain setup guide` (05 §18.13, §18.9; table "Revision 32 changes"). No trust invariant changes.
 
 **Revision:** 31 (2026-12-04, draft). Lets a scenario pack of the AI-native path declare five opt-in capabilities so that the recipes whose evaluation is a generated image, audio or an environment rollout, whose items carry no label, whose success has a second blocking condition or whose training data are too large for the intake file can be gated: generator assets (a model-based evaluator or a simulator mounted read-only in the generator's container, pinned by an owner-side lock and registered by hash, AN-38), sampler kinds (a pack-declared closed key set, `seed_free` or `sampled`, AN-39), label-free items (a fixed "no ground truth" sentence in the person's per-project confirmation and in the report, AN-40), guard clauses (one superiority clause and up to two non-inferiority guards, confirmed by the person, AN-41) and training data by reference (a manifest, a sealed-item file only, an overlap check, public items marked, AN-42); report schema 4 when any is used (05 §18.13; table "Revision 31 changes"). The trust invariants (the sealed set, the alpha ledger, no self-grading) are not loosened by any rule; where a rule changes what a claim means, the report states it.
 
@@ -825,3 +827,33 @@ Action: **fixed** (the text now has the mechanism), **fixed differently** (the m
 | F6 | Medium | fixed; resolution rule decided by the owner, 2026-12-04 | 05 §18.13.4 Items a scorer cannot score: crash costs alpha_j, no `pairing`, smoke items, ties; the resolution of an integer scorer is at most one tenth of the smallest margin it serves |
 | F7 | Low | fixed (wording and a pack test) | 05 §18.13.4 Guard sensitivity |
 | F8 | Low | fixed | 05 §18.13.4 introduction and AN-26 |
+
+## Revision 32 changes
+
+Design defects found while implementing AN-38 and AN-39 in the prototype's development branch (implementation commits `4e4a1a9`, `756e7b6`), fixed in the design text as the rules of this hub require; none needs a choice between options that belongs to the maintainers.
+
+| ID | File and section | Change | Reason | Source |
+|---|---|---|---|---|
+| R32-1 | 05 §18.13.1 (baseline) | Container view of a `baseline_asset` baseline: every arm gets the declared assets at `/assets/<name>`; the baseline arm's `/in/model` is an empty read-only keeper-owned directory; the generator tells the arms apart only by whether `/in/model` holds files; the baseline's identity in claim, run record and cache key is the asset's manifest hash | Revision 31 registered a `base_weights` baseline but did not say how its container sees it, so the prototype refused the arm at `evaluate` | Implementation finding G32-1 |
+| R32-2 | 05 §18.13.2 (AN-39) | `MAX_SAMPLED_DRAWS` is 8, with the time and alpha reasoning and a test in `test_single_source.py` | Revision 31 named the constant and gave no value | G32-2 |
+| R32-3 | 05 §18.13 introduction, §18.13.3 (AN-40 intake) | Refusals that depend on a pack's declaration are made at `preregister`, the first stage that names the pack, not at project creation; the intake's `label_policy` comes from the intake stage's decision file and is checked against the pack at registration in both directions | A project does not know its pack before `preregister`, so revision 31's "refused when the project is created" and "the stage states the policy of the project's pack" had no source | G32-3 |
+| R32-4 | 05 §18.13.2 (AN-39) | A kind needs a batch generator of the same pack; a `seed_free` kind's `max_draws` is fixed at 1 | The prototype refused such registrations and the design was silent | G32-4 |
+| R32-5 | 05 §18.13.2 (AN-39) | A project that uses a sampler kind registers `environment_sha256` | Said in §18.13.1 for "any capability" and not in the sampler rule | G32-5 |
+| R32-6 | 05 §18.13.1 (the keeper's check) | The stat fingerprint of the directories above an asset holds device, inode and owner uid only | A change to a sibling moves an ancestor's modification time, which would refuse a run for a change outside the asset | G32-6 |
+| R32-7 | 05 §18.13.1 (the keeper's check) | A locked asset that fails at keeper start refuses the start (it does not merely skip a generator); the owner removes the entry to start without it | The prototype is stricter than revision 31's text; a keeper that starts without a locked asset serves projects whose registered asset it cannot supply, and the owner asked for the asset | G32-7 |
+| R32-8 | 05 §18.9 (AN-19), §18.8 | AN-19 covers `gatedtrain setup guide`: print-only, discovered facts only, parsed-again check; the rule index row changes | The code cites AN-19 for a command the design did not describe | G32-8 |
+| R32-9 | Header, status lines | Revision 32 (draft); the status lines of every document name it | — | — |
+
+### Revision 32: implementation findings, resolution
+
+| ID | Action | Where |
+|---|---|---|
+| G32-1 | fixed | 05 §18.13.1, baseline bullet (R32-1) |
+| G32-2 | fixed | 05 §18.13.2, "The cap of 8 draws" (R32-2) |
+| G32-3 | fixed | 05 §18.13 introduction and §18.13.3 Intake (R32-3); the pack is learned at `preregister`, the policy at intake is the stage's statement |
+| G32-4 | fixed | 05 §18.13.2 (R32-4) |
+| G32-5 | fixed | 05 §18.13.2 (R32-5) |
+| G32-6 | fixed | 05 §18.13.1 (R32-6) |
+| G32-7 | fixed, decided here: refuse the start (no owner decision needed; it is the stricter and simpler of the two, the owner's lock entry is the opt-in, and a refusal names the asset) | 05 §18.13.1 (R32-7) |
+| G32-8 | fixed | 05 §18.9 AN-19, rule index (R32-8) |
+

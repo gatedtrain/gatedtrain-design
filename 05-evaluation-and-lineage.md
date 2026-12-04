@@ -1,6 +1,6 @@
 # 05. Evaluation and Lineage
 
-**Status:** The design set is at revision 31; this document was last changed in revision 31. The prototype (`gatedtrain` 0.7.2) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of it and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13) is a draft that no release implements. Frozen until G0 closes; deferred items in `open-issues.md`. Proposed sub-design.
+**Status:** The design set is at revision 32; this document was last changed in revision 32. The prototype (`gatedtrain` 0.7.2) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of it and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revision 32) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. Frozen until G0 closes; deferred items in `open-issues.md`. Proposed sub-design.
 
 **Revision:** 9 (2026-11-05); applies R9-5 and R9-6 of the round-3 review (record not published). Revision 8 parent: `design.md` (the overview). Implements overview decisions D10 and D11, the exit procedures referenced in overview §7.1, and the round-2 decisions R8-16 and R8-17 plus the statistical parts of R8-2 and R8-15 (round-2 review record, not published).
 
@@ -906,6 +906,7 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
 - **Decided in revision 31 (a draft that no release implements):** five opt-in capabilities of a scenario pack (§18.13):
   generator assets (AN-38), sampler kinds (AN-39), label-free items with a fixed "no ground truth" sentence and the person's
   confirmation per project (AN-40), guard clauses (AN-41) and training data by reference (AN-42).
+- **Decided in revision 32:** the gaps that the first implementation of AN-38 and AN-39 found in revision 31 (05 §18.13; table "Revision 32 changes" in the overview).
 - **Open in revision 31.** (1) Campaigns do not use the five capabilities: a campaign refuses a pack that declares any of them, and its
   regression and closing registrations keep their single clauses. (2) Code that a model or an
   agent writes and that a stage would execute (a model's program run in a fixed, hash-pinned executor; agent-written rewards
@@ -954,7 +955,7 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
 | AN-16 | Sealed items tracked one by one; a report closes the sealed set | §18.9 |
 | AN-17 | Scorer library and pack scorers by reference | §18.4 |
 | AN-18 | Metric confirmation record | §18.9 |
-| AN-19 | `setup keeper` prints, never runs (with the keeper's inference options; an eval tree is owned by the keeper's uid or root) | §18.9 |
+| AN-19 | `setup keeper` and `setup guide` print, never run (with the keeper's inference options; an eval tree is owned by the keeper's uid or root; the guide fills a pack's pipeline file from discovered facts only) | §18.9 |
 | AN-20 | `setup host` prints one root script and runs nothing (its requirements validator is shared with AN-36) | §18.10 |
 | AN-21 | Rootful-access detection and the downgraded guarantee | §18.10 |
 | AN-22 | Local backend jobs: shared launch rules, submit, status, logs, cancel, artifacts, hand-off, job records | §18.10 |
@@ -1036,7 +1037,7 @@ keeper user. Drivers reach it over a local Unix socket: `KeeperTrust` and `Keepe
   trees, when the Docker CLI or `nvidia-smi` it calls by absolute path fails the same ownership check, or when its
   Docker daemon is not rootless or its socket is not owned by the keeper uid under a directory of mode 0700 (it waits
   up to 60 s for that socket at start, since the keeper user's daemon may start after the keeper).
-- **AN-19 (`setup keeper` prints, never runs).** `gatedtrain setup keeper --mode separate-user [--user gatedtrain-keeper]` prints the
+- **AN-19 (`setup keeper` and `setup guide` print, never run).** `gatedtrain setup keeper --mode separate-user [--user gatedtrain-keeper]` prints the
   privileged commands (create the keeper user, the state directory and the socket directory, the root-owned virtual
   environment with its pinned installs, and a systemd unit), the check command and the command that prints the
   keeper's key fingerprint for the user to keep out of band (AN-14); the user runs them with sudo once. gatedtrain
@@ -1047,7 +1048,15 @@ keeper user. Drivers reach it over a local Unix socket: `KeeperTrust` and `Keepe
   AN-36 builds one without sudo) and
   `--docker-host URL`, and prints them into `ExecStart=`; the host script of `setup host` (AN-20) writes the same
   serve command into a unit drop-in, which also orders the keeper after the keeper user's service manager
-  (`After=` and `Wants=user@<keeper uid>.service`).
+  (`After=` and `Wants=user@<keeper uid>.service`). Revision 32: `gatedtrain setup guide` is the same kind of command. It prints the
+  ordered next steps for the host it observes and a scenario pack's pipeline file with the parameters that can be
+  discovered filled in, and it runs and writes nothing: it reads the host through a probe, a missing image is a `docker
+  pull` line and a missing environment is a step for the person to run. A parameter is filled only from a fact the guide
+  was given or read (a base-directory argument, an image reference that the user's own rootless daemon holds, the host
+  file's per-pack runtime directory, the interpreter tree that a runtime environment's own configuration names); it has
+  no defaults, widens nothing, and an image must be digest-pinned. Each value is checked and written as a quoted string,
+  so no value can add a key or a line to the file, and the filled text is parsed again and must equal the original with
+  exactly the discovered values replaced, else the guide refuses.
 
 - **AN-27 (the keeper's mode is observed; revision 27).** There are two modes, `separate_user` and `same_user` (prose:
   separate-user and same-user mode); no other value exists, and no option, environment variable or project file states
@@ -1831,8 +1840,11 @@ sampler (AN-39), items without a label (AN-40), guard clauses beside the one sup
 data that stay with the user (AN-42). The statistics, the alpha-investing rule (§18.5) and the five trust stages are
 unchanged. A pack that declares none of them, and a registration that carries none of the new fields, behave and hash
 as in revision 30, byte for byte. The capabilities exist under the keeper only: on `InProcessTrust` (§18.3), which
-protects nothing, a pack that declares one is refused when the project is created. A campaign (§18.12) opens and enrols
-rounds only for a pack that declares none of them: it refuses a pack with assets, a sampler kind, `label_policy: "none"`,
+protects nothing, a pack that declares one is refused at `preregister`, the first stage that names the pack, before any
+claim (a project does not know its pack at creation or at intake, so no refusal that depends on what a pack declares is
+made earlier; where a rule below needs the pack's declaration at intake, the stage states it, as AN-40 does). A campaign
+(§18.12) opens and enrols rounds only for a pack that declares none of them, refusing at the point where the campaign's
+pack is first known: it refuses a pack with assets, a sampler kind, `label_policy: "none"`,
 guards or `training_data: "reference"`, because its code reads the LLM sampler keys and pins them across rounds. Code
 that a model or an agent writes is not part of this revision: no stage executes it (§18.12 and AN-4 unchanged), and a
 design that would allow it is a separate revision.
@@ -1874,11 +1886,17 @@ the scorer and the script by name and by the environment record below, and the a
   an asset is refused.
 - *The keeper's check.* An asset directory passes the eval tree's ownership rule (AN-13: owned by the keeper's uid or by
   root, writable by no other uid, no link that leaves the configured directories). Its manifest is computed when the
-  keeper starts and compared with the lock, together with a stat fingerprint (the sorted path, size, modification and
-  change time and inode of every node and of the directory chain). Before every container run the keeper takes the
+  keeper starts and compared with the lock, together with a stat fingerprint: the sorted path, size, modification time, change time and inode of every node inside the
+  asset, and for each directory above the asset root only its device, inode and owner uid, with no time or size (a change
+  to a sibling of the asset moves an ancestor's times and must not refuse a run; the replacement of an ancestor
+  directory changes its inode and does). Before every container run the keeper takes the
   fingerprint again and compares it, without hashing contents: a difference refuses the run before the grant, and a
-  second comparison when the run's specification is made refuses it after the grant, which settles as a crash (AN-9). The
-  keeper does not start a generator whose asset differs from its lock entry or is missing. The manifests and the
+  second comparison when the run's specification is made refuses it after the grant, which settles as a crash (AN-9). If any asset
+  of the lock fails these checks at start (missing, owned or writable wrongly, a special file, a manifest that differs
+  from its entry), the keeper refuses to start and names the asset: an owner who locked an asset asked for it, a keeper
+  that started without it would serve projects whose registered asset it cannot supply, and removing the entry (an
+  owner's recorded act) is the way to start without it. Later checks (the fingerprint before each run) refuse that run
+  only. The manifests and the
   fingerprints are part of the keeper's signed environment record, and the report says what that is: "hashed when the
   keeper started; a stat comparison before each run; not hashed again". A change by the owner uid or by root that
   keeps size, times and inode is not detected, and a same-user keeper's uid is the user's, so there the ownership rule and
@@ -1905,7 +1923,15 @@ the scorer and the script by name and by the environment record below, and the a
   `generator_assets` like any asset, the baseline cache key and the signed records carry it, and the lock entry's
   `provenance` says how the policy was made (outside the pipeline, by the owner) and `independence` that it was made
   without the sealed items. AN-4 is unchanged: nothing is trained before `preregister`, the baseline is an existing,
-  hash-pinned object. Every candidate arm still lists non-empty model files, and the pickle rule below applies to them.
+  hash-pinned object. Every candidate arm still lists non-empty model files, and the pickle rule below applies to them. What the container sees:
+  every arm of the registration gets the declared assets, the baseline's `base_weights` asset among them, read-only at
+  `/assets/<name>`; the candidate arm gets the keeper's copy of its model files at `/in/model` (AN-13) and the baseline
+  arm of a `baseline_asset` registration gets `/in/model` as an empty read-only keeper-owned directory (it has no model
+  files, and nothing is copied for it). The generator tells the arms apart only by whether `/in/model` holds files, reads
+  the base weights from `/assets/<name>` and applies the candidate's files on top when there are any; the command line
+  and `/in/sampler.json` are unchanged and name no arm, so nothing about the arms reaches the generator that it could
+  not see before. The baseline's identity in the claim, the run record and the baseline cache key is the asset's
+  manifest hash, not a model hash.
 - *Simulators and native dependencies.* An asset of kind `environment_code` is a directory of any content the owner
   locks: a simulator's code and data, a built tree of Python packages with compiled extensions, shared libraries, built
   from sources that the keeper's own eval tree (wheels only, AN-13) cannot install. The generator's script puts it on its
@@ -1941,18 +1967,23 @@ LLM sampler only, and a pack's key cannot turn the check off or on). The registr
 kind's keys}` and `sampler_schema_sha256`, the hash of the canonical JSON of the declared schema. The keeper refuses
 (AN-7) a kind no installed pack declares, an unknown, missing or ill-typed key, a value outside its bounds, and a schema
 hash that differs from the installed pack's; a pack cannot widen its keys after registration, since the schema is hashed
-into the registration and the pack's files are in the keeper's environment record. The generator receives the sampler
+into the registration and the pack's files are in the keeper's environment record. A kind belongs to a
+pack that also declares a batch generator, and a registration that names a kind is accepted only with a batch generator
+of that same pack (a per-item generator and another pack's generator are refused). A project that uses a kind is a
+project that uses a capability of this section, so it also registers `environment_sha256` (§18.13.1), `evaluate`
+refuses a changed one before the grant, and the baseline cache key carries it. The generator receives the sampler
 unchanged (`/in/sampler.json`, AN-25). The keeper checks the keys and does not interpret them.
 
 `determinism` is `seed_free` or `sampled`. `seed_free` means that the generator's output does not depend on the seed (a
-control policy; an LLM under greedy decoding is the same case): the registration holds exactly one evaluation seed and
-`evaluate` runs the control-seed check of AN-26 on every arm (AN-26's text names `seed_free` kinds), so a generator whose
+control policy; an LLM under greedy decoding is the same case): the registration holds exactly one evaluation seed (its `max_draws` is fixed at 1; a schema
+that declares another is refused when the pack is loaded) and `evaluate` runs the control-seed check of AN-26 on every arm (AN-26's text names `seed_free` kinds), so a generator whose
 predictions under a seed the registration does not name differ is refused. The known limit `seed_free` states the
 same-process caveat of AN-26: the control pass runs in the same container as the registered pass, so an output that
 depends on wall-clock time or on GPU reduction order passes the check and may differ in another process, where a cached
 baseline is reused. `sampled` means that the output depends on the seed (the noise of a diffusion sampler, an LLM above
 temperature 0): the registration holds one or more evaluation seeds, at most `max_draws` (the pack's bound, itself bounded
-by a framework constant `MAX_SAMPLED_DRAWS` in `limits.py`), as sampled decoding does (§18.12.4), the check of AN-26
+by the framework constant `MAX_SAMPLED_DRAWS`, which is 8 and lives in `limits.py` with a test in
+`tests/test_single_source.py`; raising it is a design revision), as sampled decoding does (§18.12.4), the check of AN-26
 does not apply (a seed-dependent output would fail it by construction), and the report's known limit says that the draws
 are not guaranteed to be bitwise reproducible across runs and that the baseline's draw is cached by file hash and
 reused. That reuse makes the tests of later attempts dependent through one shared baseline draw, which the
@@ -1963,6 +1994,14 @@ generator whose output depends on its seed fails its first evaluation, which is 
 The values of a kind (a guidance scale, a number of steps, a noise level) are the setting of both arms and are chosen by
 the agent, which could pick the one at which its candidate wins. The confirmation sentence of AN-18 therefore names the
 kind, its determinism, every value and the number of samples per item (campaigns do this for LLM decoding, §18.12.4).
+
+*The cap of 8 draws.* One attempt costs the same alpha whatever the number of draws (§18.5), so the cap is not an alpha
+price; it bounds the generator's time and the damage of a timeout. At the time limit of 1,200 s (AN-25) and 8 draws a
+sealed set of n items needs `seconds_per_item_seed` of at most 150 / n (n = 150 at one second, 1,500 at 0.1 s), so a
+larger cap would admit only faster generators or smaller sets, while a timeout after the grant costs
+alpha_j / (1 - alpha_j) of the set's wealth, shared by every project on the set (AN-16). Eight draws also leave one eighth
+of the single-draw within-item variance (the between-item variance is unchanged by any number of draws), so more draws
+buy little. The value is the first implementation's choice (the prototype's `limits.py`) and is now the rule.
 
 *Time budget.* The pack declares `seconds_per_item_seed`, a measured upper bound of one item under one seed for its
 generator, with its provenance (source, n, date). `register` refuses, before any alpha is spent, a registration for which
@@ -1981,8 +2020,12 @@ outputs that scorer measures and how the training reward relates to it. For ever
 without a verifiable answer or label per example are refused (AN-6 carries a sentence that points here). The rule has
 five parts.
 
-- *Intake.* The `intake` op takes `label_policy` (default `required`); the keeper knows no pack at intake, so the stage
-  that calls it states the policy of the project's pack and the keeper records it in the signed intake record. Under `none`
+- *Intake.* The `intake` op takes `label_policy` (default `required`); the keeper knows no pack at intake, and neither does the
+  project (the pack is named at `preregister`, after `intake_seal`), so the policy comes from the intake stage's decision
+  file (`label_policy`, default `required`, `none` only when the person's decision says so), is sent in the op and is
+  recorded in the signed intake record. It is a statement of the stage, not a fact about the pack; it is checked against
+  the pack at registration in both directions (below), so a set sealed under a policy that the pack does not have is
+  refused there before any alpha is spent and cannot be used with that pack. Under `none`
   a row is `{"input": X}` or `{"input": X, "label": null}`, and a row with any other label is refused with its line
   number: a file that mixes labelled and unlabelled rows, or a labelled file offered as label-free, is refused, so a label
   can never be dropped silently. Under `required` a missing or null label is refused as before; `parse_rows` keeps
