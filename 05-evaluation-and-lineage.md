@@ -1,6 +1,6 @@
 # 05. Evaluation and Lineage
 
-**Status:** The design set is at revision 30; this document was last changed in revision 30. The prototype (`gatedtrain` 0.7.2) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of it and is not yet in a release. Frozen until G0 closes; deferred items in `open-issues.md`. Proposed sub-design.
+**Status:** The design set is at revision 31; this document was last changed in revision 31. The prototype (`gatedtrain` 0.7.2) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of it and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13) is a draft that no release implements. Frozen until G0 closes; deferred items in `open-issues.md`. Proposed sub-design.
 
 **Revision:** 9 (2026-11-05); applies R9-5 and R9-6 of the round-3 review (record not published). Revision 8 parent: `design.md` (the overview). Implements overview decisions D10 and D11, the exit procedures referenced in overview §7.1, and the round-2 decisions R8-16 and R8-17 plus the statistical parts of R8-2 and R8-15 (round-2 review record, not published).
 
@@ -589,7 +589,7 @@ Intersection-union per-timestep checks without Holm and prediction bounds on the
 
 Graded independence tiers and a transfer test replaced the shared-backbone exemption; gates became typed, pre-registered tests; turn-gate bootstraps, the "noise band", and "three seeds" were replaced by multiplicity control, fresh selection subsamples, and TOST with at least five seeds; contamination checks became modality-specific, asymmetric, and persisted; deadline masking was removed; detectors were defined; `data_version` became `data_ref` with a durable ledger; lockfiles gained hardware and resolved hashes; reproducibility became statistical re-execution.
 
-## 18. AI-native projects (revisions 21, 23, 25, 27, 28, 29 and 30)
+## 18. AI-native projects (revisions 21, 23, 25, 27, 28, 29, 30 and 31)
 
 An AI-native project turns one goal and one small labelled dataset into a trained model and a report whose claim is
 decided on data the training side never saw. This section defines the project, the stage protocol, the pipeline spec
@@ -600,7 +600,9 @@ the detection of rootful Docker access by the user's account, the local backend 
 and the keeper's inference container (§18.10), and fixes the rule ids AN-20 to AN-25 and EXT-263. Revision 27 makes the keeper's mode an observed fact, adds the
 same-user keeper that needs no sudo (§18.9, AN-27 to AN-34) and moves the accepted container images into an image lock
 (§18.11, IMG-1 to IMG-9). Revision 29 adds a sudo-free builder of a same-user keeper's eval tree (AN-36). Revision 30 adds
-campaigns, several rounds of improving one model against sealed sets that the keeper holds (§18.12, AN-37). It builds on §3
+campaigns, several rounds of improving one model against sealed sets that the keeper holds (§18.12, AN-37). Revision 31
+adds five opt-in capabilities of a scenario pack: generator assets, sampler kinds, label-free items, guard clauses and
+training data by reference (§18.13, AN-38 to AN-42). It builds on §3
 (gates), §6 (evaluator tiers) and §12 (records). Everything the AI-native path writes is JSON or JSONL with a schema
 id.
 
@@ -701,7 +703,8 @@ adversarial agent could not have read the sealed items or rewritten the records;
 - **AN-6 (intake and seal).** `intake_seal` runs before any agent or LLM decision sees data contents. It hashes the
   data, splits it deterministically (seeded by the data hash) into a training part and a sealed part, and passes on
   only the training part, the sealed manifest hash and size, the label or answer-type distribution and schema-only
-  samples (no item content). Data without a verifiable answer or label per example are refused with the reason; a
+  samples (no item content). Data without a verifiable answer or label per example are refused with the reason (a
+  scenario pack that declares `label_policy: "none"` takes items without a label under AN-40, revision 31); a
   label is a text, a number, an object or a list (a list carries a set-valued answer, as `set_f1` scores it, §18.4).
   The same data and seed give the same split. When the sealed part is smaller than the registered power plan needs,
   the stage reports plainly, before any training, that the gate will most likely be INCONCLUSIVE and how many more
@@ -722,8 +725,9 @@ adversarial agent could not have read the sealed items or rewritten the records;
   there is no separate channel to the user, and the report lists this in its known limits. Under the keeper the
   confirmation is a signed record the keeper makes (AN-18). After the confirmation any change is an amendment and
   marks the result `post_hoc` (§3.7); a `post_hoc` result cannot produce a PASS headline. The training reward may
-  differ from the deciding scorer and the report states both. Under the keeper a project's registration holds one superiority clause (revision 30): a
-  `non_inferiority` or `equivalence` clause is registered only by a campaign's own regression and closing tests
+  differ from the deciding scorer and the report states both. Under the keeper a project's registration holds one superiority clause (revision 30) and,
+  since revision 31, at most two guard clauses (AN-41, §18.13.4): a project registers no `equivalence` clause and no
+  second superiority clause, and the regression sets' non-inferiority tests and the closing test are a campaign's own
   (§18.12.2).
 - **AN-8 (`evaluate_sealed` isolation and the alpha spend).** `evaluate_sealed` feeds the sealed items to the
   candidate and hands only the per-item records to the scorer; no other output leaves it, so neither the candidate
@@ -870,7 +874,7 @@ gatedtrain starts processes on the AI-native path only (the local backend and th
 `ext-*` commands keep printing commands. The budget and the approvals are cooperative, not a guarantee against the
 agent (§18.10). The drivers are not part of step 1; the local backend is defined in revision 25 (§18.10).
 
-### 18.7 Open after revision 30
+### 18.7 Open after revision 31
 
 - **Decided in revision 23 (step 2):** the keeper (§18.9), signed records verified by `report` and `verify` (AN-14),
   the alpha-investing rule and its false-discovery guarantee (§18.5, AN-15), and the scorer library of §18.4 (AN-17).
@@ -898,6 +902,21 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
   regression sets, so a round that failed on S can be told from one that failed on R (§18.12.3). The separate-user
   guarantees of campaigns were tested only in process or with injected kernel answers, never with a real second OS user
   and keeper.
+- **Decided in revision 31 (a draft that no release implements):** five opt-in capabilities of a scenario pack (§18.13):
+  generator assets (AN-38), sampler kinds (AN-39), label-free items with a fixed "no ground truth" sentence and the person's
+  confirmation per project (AN-40), guard clauses (AN-41) and training data by reference (AN-42).
+- **Open in revision 31.** (1) Campaigns do not use the five capabilities: a campaign refuses label-free and
+  by-reference projects, and its regression and closing registrations keep their single clauses. (2) Code that a model or an
+  agent writes and that a stage would execute (a model's program run in a fixed, hash-pinned executor; agent-written rewards
+  or converters behind a human review) is outside this revision and needs its own design, review and revision; no rule id is
+  reserved for it (AN-43 and above are free). (3) The generator's time limit (AN-25) and the 64 MiB limit of the intake file
+  (AN-6) are unchanged; whether a diffusion, video or simulator generator fits the time limit is unmeasured. (4) The joint
+  power of guard clauses is the product of the clauses' powers (§3.5), exact only for independent clauses; a registered
+  planning check of that product against a simulation is not done. (5) An asset is hashed when the keeper starts and its
+  ownership is checked before each run, so a same-user keeper does not hold an asset back from the user's own account (AN-27);
+  the cost of hashing a large asset is unmeasured. (6) The overlap function of AN-42 finds exact key matches only. (7) Before
+  any implementation of AN-38, AN-40 or AN-42 an independent review with an attacker's view is required, and one by a
+  statistician for AN-41; the maintainers approve each rule.
 - **Step 3b:** the text scenario pack, the GPU end to end through `gatedtrain project`, and one recipe smoke re-run
   under the rootless rules.
 - **Later steps:** the MCP server and the orchestrator (step 4); a hosted keeper; several hosts; installing the
@@ -953,6 +972,11 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
 | EXT-263 | The launch rules on a rootless host (`rootless = true`) | §18.10 |
 | AN-36 | `setup eval-tree`: the same-user keeper's eval tree built by a printed user-level script (no sudo), checked by `--check` with the keeper's own rule (AN-13) | §18.9 |
 | AN-37 | Campaigns: the arguments, the confirmation and per-round approval, the admission of a round, the waivers, the sets and the report (also AN-6 to AN-8, AN-10, AN-12, AN-14 to AN-18, AN-21, AN-26 to AN-29) | §18.12 |
+| AN-38 | Generator assets: read-only directories mounted at `/assets/<name>`, an owner-side asset lock with provenance, the keeper's ownership and manifest check, `generator_assets` in the registration and in the baseline cache key (also AN-7, AN-8, AN-13, AN-25) | §18.13 |
+| AN-39 | Sampler kinds: a pack-declared closed key set with types and bounds, hashed into the registration; `seed_free` (AN-26's control-seed check) or `sampled` (also AN-7, AN-26) | §18.13 |
+| AN-40 | Label-free items: the pack's `label_policy` and statement, intake and registration in both directions, the fixed "no ground truth" sentence in the person's per-project confirmation and in the report (also AN-6, AN-17, AN-18) | §18.13 |
+| AN-41 | Guard clauses: one superiority clause and up to two non-inferiority guards in the `clauses` form, confirmed by the person, combined by `and` at alpha_j, the driver sees the combined status only (also AN-7, AN-8, AN-15, AN-18) | §18.13 |
+| AN-42 | Training data by reference: a manifest of a user-owned directory, a sealed-item file only, the overlap check, public items (also AN-6, AN-10, AN-16) | §18.13 |
 | EXT-264 | The host file's owner-side settings (smoke GPU-memory bound, GPU-hour ceiling, layout keys, pack tables), bound by the host configuration hash | §18.10 |
 
 ### 18.9 The keeper (revisions 23, 25 and 27)
@@ -1785,6 +1809,187 @@ same-user` turns exactly a same-user result into exit 0, with every round projec
 campaign's policy, and any round project's, is checked against the evidence whatever the option (AN-28, exit 3). A
 report at any other `schema_version` than 2, or whose mode contradicts its text, its `modes_seen`, a claim it exports or
 the open's policy, is refused (AN-14).
+
+### 18.13 Scenario capabilities beyond text generation (revision 31)
+
+Revision 30 left the AI-native path with one kind of evaluation: a batch generator that runs the model under test, a
+scorer that compares its prediction with a label, one superiority clause, an LLM sampler and training data that travel
+through the keeper in one file. This section lets a scenario pack declare five more things, each opt-in: a model-based
+evaluator or a simulator that runs beside the model in the generator's container (AN-38), a sampler that is not an LLM
+sampler (AN-39), items without a label (AN-40), guard clauses beside the one superiority clause (AN-41), and training
+data that stay with the user (AN-42). The statistics, the alpha-investing rule (§18.5) and the five trust stages are
+unchanged. A pack that declares none of them, and a registration that carries none of the new fields, behave and hash
+as in revision 30, byte for byte. The capabilities exist under the keeper only: on `InProcessTrust` (§18.3), which
+protects nothing, a pack that declares one is refused when the project is created. Code that a model or an agent writes is not part of this revision: no stage executes
+it (§18.12 and AN-4 unchanged), and a design that would allow it is a separate revision.
+
+#### 18.13.1 Generator assets
+
+**AN-38 (generator assets).** A batch generator may declare `assets`, a list of asset names (default none). An asset is a
+read-only directory that holds what the generator needs besides the model under test: the weights of an evaluator model
+(an OCR engine, a speech recogniser, a speaker-embedding model), the base weights that an adapter-only candidate needs,
+or the code and data of a simulator. The keeper mounts each declared asset read-only at `/assets/<name>` in the
+generator's container and mounts nothing else that is new: the container keeps no network, a read-only root and one
+writable output (AN-25), and the generator's command line is unchanged.
+
+- *Owner-side asset lock.* The keeper takes the directory of an asset from the owner's own settings (a keeper option and a
+  layout key, as for the eval tree, AN-34 and AN-35), never from a pack, a project or the environment, so the lock holds
+  no path. The lock is a file with a schema and validation, a trust rule for the file, a precedence and no widening from
+  the environment, as the image lock is (IMG-1 to IMG-4). An entry is `{name, kind, manifest_sha256, licence, provenance,
+  added_by, added_on}`; `kind` is `evaluator_model`, `base_weights` or `environment_code`. Adding or changing an entry is
+  the owner's recorded act, and commands in the manner of IMG-5 and IMG-6 list, check and add entries; an agent never
+  widens the lock. The manifest is the canonical JSON of the sorted `[relative name, sha256]` pairs of the directory's
+  regular files and `[relative name, "link:" + target]` pairs of its links, the form of an eval tree's record (AN-13).
+- *The keeper's check.* An asset directory passes the eval tree's ownership rule (AN-13: owned by the keeper's uid or by
+  root, writable by no other uid, no link that leaves the configured directories), checked before each container run, and
+  its manifest is computed when the keeper starts and compared with the lock; the keeper does not start a generator whose
+  asset differs from its lock entry or is missing. The manifests are part of the keeper's signed environment record. A
+  same-user keeper's uid is the user's, so the ownership rule holds nothing back from the user's own account there; the
+  mode line (AN-27) says so, and an asset is as strong as that account. Assets are mounted, not copied (the model files
+  are copied, AN-13), so a large asset costs its hashing at start and no copy per attempt.
+- *Registration.* The registration carries `generator_assets: {name: manifest_sha256}` for exactly the assets its
+  generator declares (an optional key; absent for a generator without assets). `preregister` writes the hashes the
+  keeper reports for them. `register` refuses a value that differs from the keeper's own (AN-7), a missing or surplus
+  name, and an asset the lock does not hold. `evaluate` refuses an arm whose assets differ from the registered ones
+  before the grant (AN-8). The baseline cache key (AN-8) includes the registered assets, so a baseline scored with one
+  asset set is never reused with another, and every container run's signed record names the asset manifests it ran
+  with.
+- *What an asset is not.* An asset never holds sealed content: the sealed inputs reach the container only at
+  `/in/items.jsonl`, no label is ever in it, and its only output is `/out` (AN-25). The generator's script is not an
+  asset; it is a file of a distribution in the keeper's environment record and the registration names it through
+  `scenario_pack` and `generator` (AN-7, AN-13). A generator that returns an evaluator model's reading as its prediction
+  makes that model a part of the metric's definition: the report lists each asset with its kind, manifest hash, licence
+  and provenance.
+
+#### 18.13.2 Sampler kinds
+
+**AN-39 (sampler kinds).** The registered sampler may carry `kind`. A sampler without `kind`, or with `kind: llm`, is
+today's sampler (`name`, `temperature`, `max_new_tokens`, `top_p`, `enable_thinking`, `decoding`), checked as before,
+including AN-26 and `REG-GREEDY`. Any other kind is declared by a scenario pack in `sampler_schemas`: `{kind: {keys,
+determinism}}`, where `keys` is a closed set of names, each with a type from `int` (with `min` and `max`), `number`
+(finite, with `min` and `max`), `bool` and `enum` (strings), and nothing else (no nested value, no free text). The
+registration holds `sampler: {kind, ...the kind's keys}` and `sampler_schema_sha256`, the hash of the canonical JSON of the
+declared schema. The keeper refuses (AN-7) a kind no installed pack declares, an unknown, missing or ill-typed key, a value
+outside its bounds, and a schema hash that differs from the installed pack's; a pack cannot widen its keys after
+registration, since the schema is hashed into the registration and the pack's files are in the keeper's environment
+record. The generator receives the sampler unchanged (`/in/sampler.json`, AN-25). The keeper checks the keys and does not
+interpret them.
+
+`determinism` is `seed_free` or `sampled`. `seed_free` means that the generator's output does not depend on the seed (a
+control policy; an LLM under greedy decoding is the same case): the registration holds exactly one evaluation seed and
+`evaluate` runs the control-seed check of AN-26 unchanged on every arm, so a generator whose predictions under a seed the
+registration does not name differ is refused. `sampled` means that the output depends on the seed (the noise of a
+diffusion sampler, an LLM above temperature 0): the registration holds one or more evaluation seeds, as sampled decoding
+does (§18.12.4), the check of AN-26 does not apply (a seed-dependent output would fail it by construction), the report's
+known limit says that the draws are not guaranteed to be bitwise reproducible across runs and that the baseline's draw is
+cached by file hash and reused, and the confirmation sentence names the number of samples per item. The
+choice is the pack's and is hashed into the registration; a pack that declares `seed_free` for a generator whose output
+depends on its seed fails its first evaluation, which is the check working.
+
+#### 18.13.3 Label-free items
+
+**AN-40 (label-free items).** A scenario pack may declare `label_policy: "none"` (default `"required"`) together with
+`label_free_statement`, a non-empty text of at most 500 characters that says, in the pack's words, which property of the
+outputs the deciding metric measures and how the training reward relates to it. For every other pack AN-6 stands as
+written: data without a verifiable answer or label per example are refused. The rule has five parts.
+
+- *Intake.* The `intake` op takes `label_policy` (default `required`); the keeper knows no pack at intake, so the stage
+  that calls it states the policy of the project's pack and the keeper records it in the signed intake record. Under `none`
+  a row is `{"input": X}` or `{"input": X, "label": null}`, and a row with any other label is refused with its line
+  number: a file that mixes labelled and unlabelled rows, or a labelled file offered as label-free, is refused, so a label
+  can never be dropped silently. Under `required` a missing or null label is refused as before. The keeper computes and
+  shows no label counts for a label-free set. Rows are still deduplicated by their input.
+- *Registration.* The registered pack's `label_policy` must equal the sealed set's, in both directions, and the
+  registration records it. A scorer is usable on a label-free set only when it declares it: a pack scorer's declaration
+  (AN-17) gains the optional key `label_free: true`, and a library scorer never has it. A scorer that does not declare it is
+  refused on a label-free set, and a scorer that declares it is refused on a labelled set, in both cases at registration,
+  before any alpha is spent. The declaration is needed because the existing check that a label is one the scorer takes
+  (`label_ok`) is true of a null label for the library's `exact_match` and for every pack scorer that leaves `label_ok` out, so
+  without it an exact-match score against a null label would be taken for a measurement.
+- *The person's confirmation.* The confirmation of AN-18 is per project, as it is for every project. For a label-free set
+  its sentence must contain, besides the values AN-18 lists, the framework's fixed sentence, which a pack cannot change:
+  "No ground truth: these items have no correct answers. The deciding metric measures <property>. A PASS means that
+  <property> improved on held-out inputs; it does not mean that the outputs are correct or better.", with `<property>` and
+  the pack's `label_free_statement` given verbatim. The keeper refuses to register a label-free set that has no
+  confirmation of this project whose sentence contains both, and the confirmation record holds the sha256 of the
+  statement it showed.
+- *Report.* The report states `label_policy`, a headline qualifier "(no ground truth)" and the known limit `label_free`
+  with the fixed sentence and the statement; `report.md` is rendered from `report.json` alone (AN-10).
+- *Not covered.* A campaign refuses a label-free target file (its sets are sized and split for labelled files, §18.12).
+
+#### 18.13.4 Guard clauses
+
+**AN-41 (guard clauses).** Under the keeper a project's registration may hold one superiority clause and zero to two
+guard clauses, in the existing `clauses` form (§3.1, §3.5) with `multiplicity: {plan: all_clauses_must_pass}`. A guard is
+a blocking `non_inferiority` clause with its own `name`, its own `evaluator` (a library or pack scorer, AN-17) and its own
+margin; all clauses share the predictions, the evaluation seeds and the sampler. This changes the limit of revision 30 (AN-7:
+one superiority clause) to one superiority clause and at most two guards; a project still registers no second
+superiority clause and no `equivalence` clause, and a campaign's own tests keep their single clauses. A registration with
+`decoding: greedy` keeps the one-clause rule of `REG-GREEDY`.
+
+- *The person decides.* The agent proposes; the person confirms every clause's scorer, parameters, direction and margin at the
+  metric checkpoint (AN-18), each guard as its own confirmed entry, and the confirmation sentence names every clause, the
+  planned power of each and the joint planned power. The registration holds nothing the person did not confirm.
+- *Scoring and the gate.* `evaluate` runs the generator once per arm and scores the same predictions with each clause's
+  scorer; the per-item records hold one score per clause, item and seed. The gate runs the statistics of §3 for each clause at
+  the attempt's alpha_j and combines the results by `and` (§3.8); each clause is tested at its own alpha, with no split
+  (§3.5). One attempt spends alpha_j once: a PASS earns the payout once, and any other status costs alpha_j / (1 - alpha_j)
+  once (§18.5). `post_hoc` and an evaluator hash mismatch act on each clause before the combination (§3.5).
+- *What the driver sees.* The driver receives the combined status only (AN-8): which clause failed is a fact about the sealed
+  items, and showing it would let an agent hill-climb on a guard. The signed gate record holds every clause's result, and the
+  report, which closes the set (AN-16), states each clause's effect, interval and power beside the combined status (§3.5).
+- *Planning.* Intake sizes the sealed set for the superiority clause alone (AN-6, §18.4). At registration the keeper computes
+  the required n of each registered clause at the per-clause power 0.8^(1/m), m the number of clauses (§3.5, plan 1), and
+  reports each clause's planned power, the joint planned power (the product, as §3.5 states it, which positive correlation
+  between the clauses makes conservative) and whether the sealed set is large enough. A set that is too small is not
+  refused; the person confirms with these numbers in front of them, as at intake (AN-6), and the report says so.
+- *Keys.* The baseline cache key (AN-8) includes every clause's evaluator and margin.
+
+#### 18.13.5 Training data by reference
+
+**AN-42 (training data by reference).** A scenario pack may declare `training_data: "reference"` (default `"intake"`).
+The project then holds `training_data = {manifest_sha256, size, n_files}`, the manifest (the form of AN-38) of a directory
+that the user owns, computed by the pack's tool when the project is created. The directory is not copied through the
+keeper, the limit of AN-6 does not apply to it, and its path is a parameter of the pack's stages and appears in no signed
+record. `intake_seal` takes only the sealed-item file, the limit of AN-6 applies to that file alone, and the keeper seals
+all of it (there is no split and no training part); the power statement of AN-6 compares its size with the plan's n,
+without the share a split would leave to training. The sealed items are the user's file, or the pack's list of a public
+benchmark, which the intake record, the registration and the report mark `items_public: true`.
+
+- *Overlap check.* The pack declares an overlap check between the training manifest and the sealed inputs: a key (the fields of
+  a sealed input and of a manifest entry that name the same thing) and a function registered by reference with its code
+  hash, as a pack scorer is (AN-17). The keeper runs it at intake, where the sealed inputs are readable, and the function
+  returns a count and nothing else. The signed intake record holds `overlap: {key, function_sha256, n_checked,
+  n_overlap}`. An intake with `n_overlap` above 0 is refused unless the person accepts it with the flag that accepts an
+  inconclusive split (AN-6), and the report then states the count first among its known limits. The report states the
+  method and that near-duplicates are not checked.
+- *Public items.* For `items_public` the headline carries the qualifier "(public items)" and the known limit `public_items`
+  states the framework's fixed sentence: "Public items: the sealed items are published, so that something trained on them is
+  not excluded; the seal protects the choice among candidates (AN-8, §18.5), not the secrecy of the items." The claim that
+  the training side never saw the sealed items (AN-6) is not made for them.
+- *Not covered.* The keeper cannot see what a training job reads, so the training manifest is the user's statement, held by
+  the keeper as a hash, and a wrong overlap function hides a leak; the function's hash is in the record and its tests are the
+  pack's. A campaign refuses a project of this kind.
+
+#### 18.13.6 Report schema 4
+
+A report of a project that registered none of the features above stays at `schema_version` 3, unchanged. A report of one
+that did is `schema_version` 4 and adds, each only when it applies: `generator_assets` (name, kind, manifest hash, licence,
+provenance), `sampler_kind` with `sampler_schema_sha256` and the determinism, `label_policy`, `guard_clauses` (each clause's
+result), `training_data` with its `overlap` and `items_public`. `verify` accepts versions 3 and 4 and states which; a verifier
+of an earlier release refuses version 4 by its version, which is the intended failure. Every field is rendered by the
+existing `report.md` rule (AN-10), and the known limits above are known-limit entries with fixed ids (`label_free`,
+`public_items`, `sampled_draws`, `overlap`).
+
+#### 18.13.7 Effects on the three invariants
+
+| Rule | Sealed set (AN-6, AN-8) | Alpha ledger (§18.5) | No self-grading (AN-7, AN-18) |
+|---|---|---|---|
+| AN-38 | Unchanged: no network, one writable output, read-only assets, no label in the container | Unchanged | Strengthened: an evaluator model is registered by its hash instead of being whatever the container holds. Weaker only where the keeper's uid is the user's (same-user mode, stated by AN-27) |
+| AN-39 | Unchanged | Unchanged; AN-26's check runs for `seed_free`, sampled draws are a stated limit | Unchanged: the sampler schema and values are registered and hashed; a pack cannot widen them after registration |
+| AN-40 | Unchanged | Unchanged | Weakened on purpose: "correct" becomes "a property improved". The person confirms a fixed sentence per project, the agent cannot pick the pack's policy or the scorer, and the report carries the sentence |
+| AN-41 | Unchanged; the driver sees the combined status only | Touched: one conjunction per attempt at alpha_j; a false PASS needs both clauses to pass, so its probability is at most alpha_j, and joint power drops by the product of the clauses' powers | The agent cannot choose a guard, its scorer or its margin; the person confirms each |
+| AN-42 | Unchanged for private items; for public items the claim that training never saw them is not made, and the report says so | Unchanged | The overlap function is pack code in the keeper: its hash is signed and its count is a record, but a wrong function hides a leak |
 
 ## Notes for the overview and sibling documents
 
