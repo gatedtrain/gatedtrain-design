@@ -913,9 +913,11 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
   reserved for it (AN-43 and above are free). (3) The generator's time limit (AN-25) and the 64 MiB limit of the intake file
   (AN-6) are unchanged; whether a diffusion, video or simulator generator fits the time limit is unmeasured. (4) The joint
   power of guard clauses is the product of the clauses' powers (§3.5), exact only for independent clauses, and the
-  clustered size of a clause at a small alpha_j is not simulated: before any code of AN-41 a simulation on the recipe's
-  item structure (38 speakers) confirms `min_clusters` and the size of the percentile interval at each ledger attempt, and
-  the resolution rule of §18.13.4 is set by the owner. (5) An asset is hashed when the keeper starts and its
+  clustered size of a clause at a small alpha_j was simulated for the recipe's structure only (§18.13.4: a joint false
+  PASS of 1.0 to 1.25 times alpha_j at 30 to 38 clusters, a guard at its boundary and a superiority clause at the
+  recipe's powers); the superiority clause at its own boundary and other item structures are not simulated, and the
+  implementation repeats the simulation as a test with the bound of 1.3 times alpha_j for the conjunction, or the
+  interval method changes (BCa or a studentized cluster bootstrap). (5) An asset is hashed when the keeper starts and its
   ownership and stat fingerprint are checked before each run, so a same-user keeper does not hold an asset back from the user's own account (AN-27);
   the cost of hashing a large asset is unmeasured. (6) The overlap check of AN-42 finds exact key matches only, is a membership oracle for the sealed items, and a reference project has no claim about what training read. (7) Before
   any implementation of AN-38, AN-40 or AN-42 an independent review with an attacker's view is required, and one by a
@@ -1895,9 +1897,25 @@ the scorer and the script by name and by the environment record below, and the a
   The baseline cache key (AN-8) includes the registered assets and `environment_sha256`, so a baseline scored with one
   asset set or one pack version is never reused with another, and the claim record and every container run's signed
   record name the asset manifests and the environment hash they ran with.
-- *Baseline of an adapter-only candidate.* When the generator declares an asset of kind `base_weights`, the baseline arm
-  may list no model files: it is the base weights of that asset with no adapter, and the registration says so. Every
-  other arm lists non-empty model files as before.
+- *Baseline from a pack-locked policy or base weights.* The baseline arm is either the model files listed as before or an
+  asset of kind `base_weights`, which the registration names (`baseline_asset`). This is how an adapter-only candidate
+  and a pack that ships an owner-pinned baseline (a base policy of an environment pack, which has no pretrained model
+  and, under AN-4, cannot have one trained in the pipeline before `preregister`) are registered: the base model of AN-7 is
+  then identified by that asset's `manifest_sha256` (not by a model file list), the registration holds it in
+  `generator_assets` like any asset, the baseline cache key and the signed records carry it, and the lock entry's
+  `provenance` says how the policy was made (outside the pipeline, by the owner) and `independence` that it was made
+  without the sealed items. AN-4 is unchanged: nothing is trained before `preregister`, the baseline is an existing,
+  hash-pinned object. Every candidate arm still lists non-empty model files, and the pickle rule below applies to them.
+- *Simulators and native dependencies.* An asset of kind `environment_code` is a directory of any content the owner
+  locks: a simulator's code and data, a built tree of Python packages with compiled extensions, shared libraries, built
+  from sources that the keeper's own eval tree (wheels only, AN-13) cannot install. The generator's script puts it on its
+  path from `/assets/<name>`. The keeper checks the directory by its ownership, manifest and stat fingerprint as for any
+  asset and does not interpret it; that it loads in the container (the image's libc and interpreter ABI, a writable
+  place for what it generates, which is only `/out` and the tmpfs) is the pack's own test and is not checked by the
+  keeper, and a native executable depends on a mode bit that the manifest does not hold (see the manifest scope above), so
+  the generator starts such code through the interpreter or a library. Native code in an asset runs in the container with
+  the container's limits (no network, read-only root, the keeper uid as root, AN-25) and is as trusted as the owner who
+  locked it; the lock's `provenance` names how it was built.
 - *What an asset is not.* The keeper's mounts never hold sealed content: the sealed inputs reach the container only at
   `/in/items.jsonl`, no label is ever in it, and its only output is `/out` (AN-25). The keeper does not check the bytes of
   an asset for sealed content; the lock's `independence` is the owner's statement and the report prints it. The
@@ -1991,9 +2009,19 @@ five parts.
   owner's uid, not that a person typed it (the known limit `metric_confirmation`, AN-18), so an agent with the user's
   shell can make it. The protection is the pack the owner installed, which fixes the policy and the statements, the fixed
   sentence in the report and the headline qualifier, and the `label_free` limit repeats the `metric_confirmation` limit.
-  This rule does not claim that the agent cannot relax the metric. (Owner decision M5: a keeper setting `--allow-label-free
-  <pack>` in the signed environment record would add an act the user's account cannot perform in a separate-user keeper;
-  it is not part of this text unless the owner chooses it.)
+  This rule does not claim that the agent cannot relax the metric.
+- *The keeper's setting.* A keeper registers a label-free set only for a pack that the keeper was told to allow: the
+  keeper option `--allow-label-free <pack>` (repeatable; a layout key as for the asset directory, AN-34 and AN-35) names
+  the packs, is never taken from a pack, a project or the environment, and is recorded in the keeper's signed environment
+  record as `allow_label_free`. A keeper started without it refuses `register` of a label-free set before any alpha is
+  spent, whatever the confirmation says. The report states the setting with the keeper mode (AN-27). In a separate-user
+  keeper the option is given by the keeper's owner when the keeper is set up and the user's account, which the agent runs
+  as, cannot change it: the agent cannot relax the metric by itself, and the report says "label-free allowed by the keeper's
+  setting for this pack". In a same-user keeper the option is given by the account the agent runs as, which can start a
+  keeper with it, so the setting is recorded and reported but holds nothing back from that account, and the report says
+  so: "label-free allowed by a setting of a keeper started by the user's own account; an agent in that account can set
+  it". The setting adds to the person's confirmation and the fixed sentence and replaces neither (owner decision of
+  2026-12-04: both the wording above and this setting).
 - *Report.* The report states `label_policy`, a headline qualifier "(no ground truth)" and the known limit `label_free`
   with the fixed sentence and the statement; `report.md` is rendered from `report.json` alone (AN-10).
 - *Not covered.* A campaign refuses a label-free target file (its sets are sized and split for labelled files, §18.12).
@@ -2027,11 +2055,21 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   failure.
 - *Clusters.* A clause may name `cluster_key` (§3.4), a field of the pack's item set. A pack whose items share a source of
   variation declares it (the voice of a speech item), and the keeper refuses a registration without it. All clauses of a
-  registration resample the same clusters, the registration refuses fewer than `min_clusters` clusters (default 30, owner
-  decision, to be confirmed by a simulation on the recipe's item structure before code), and the report states the number of
-  clusters and that the intervals are nominal. The keeper's decision passes the items' clusters to the gate; without
-  clusters the standard error of items from the same speaker is too small (the recipe's design effect is 1.5, so a
-  clause's size at its boundary is about 2.2 to 3.4 times its level for the three attempts of the ledger).
+  registration resample the same clusters, the registration refuses fewer than `min_clusters` clusters (default 30, decided by the owner, 2026-12-04, with the
+  simulation of the checklist run before any code), and the report states the number of
+  clusters and that the intervals are approximate. The keeper's decision passes the items' clusters to the gate; without
+  clusters the standard error of items from the same speaker is too small. Simulated (the recipe's structure: 450 items, 38
+  speakers, design effect 1.506, guard at its boundary; 20,000 sets, percentile bootstrap of 2,000 draws; the script
+  and the results are in the maintainers' record of this revision): the guard's size at alpha_j of 0.02375, 0.011625 and
+  0.0057 is 2.4, 3.2 and 4.2 times its level when the gate resamples items, and 1.2, 1.4 and 1.8 times when it resamples
+  speakers; with the superiority clause at the recipe's powers (0.85, 0.78, 0.69) and independent, the probability of a
+  false PASS is 2.1, 2.5 and 2.9 times alpha_j without clusters and 1.03, 1.09 and 1.22 times with them. Clustering
+  removes most of the excess and not all of it: the percentile interval of a small number of clusters is somewhat too
+  short in its tail (with no speaker effect at all, 38 clusters give 1.2, 1.4 and 1.7 times per clause where items give 1.0 to 1.1:
+  the excess belongs to resampling few clusters). At 30 clusters the same joint figures are 1.18, 1.20 and 1.23; at 20 they are 1.35 to 1.64 and at 10
+  they are 1.8 to 3.0, which is why `min_clusters` is 30. The text therefore claims an approximate level, at most about
+  1.25 times alpha_j for the conjunction at 30 or more clusters at the recipe's powers, not alpha_j; the mFDR of §18.5 is
+  then about 0.05 times that factor, and the report says so.
 - *Scoring and the gate.* `evaluate` runs the generator once per arm and scores the same predictions with each clause's
   scorer; the per-item records hold one score per clause, item and seed. The gate runs the statistics of §3 for each clause at
   the attempt's alpha_j and combines the results by `and` (§3.8); each clause is tested at its own alpha, with no split
@@ -2041,8 +2079,8 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   (AN-9) and costs alpha_j; the gate library's rule for missing items and `pairing.max_unpaired` are not used, and a
   registration with guards that sets `pairing` is refused. A pack's scorers are total on the pack's smoke items, which the
   keeper scores with every scorer before it grants an attempt (a scorer defect then costs no alpha). A scorer on integer
-  predictions declares its resolution, which must not exceed one tenth of the smallest margin it serves (owner decision;
-  the default is the reviewer's); the report states it. A bound that equals the margin does not pass (§3.4).
+  predictions declares its resolution, which must not exceed one tenth of the smallest margin it serves (decided by the owner,
+  2026-12-04); the report states it. A bound that equals the margin does not pass (§3.4).
 - *What the driver sees.* For a project with guard clauses the driver receives `passed` (true only for PASS) and a status
   that is one of PASS, NOT_PASSED or CRASHED. FAIL, INCONCLUSIVE and MISSING are not told apart: under the `and`
   precedence of §3.8 the combined status is a function of each clause (on a set too small for the superiority clause, a
@@ -2052,9 +2090,8 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   guard: a second project with another clause set on the same sealed set (which shares the wealth, AN-16) is `post_hoc` and
   cannot PASS, but its status still differs from the first project's for one more bid; so the bound on what can be
   learned is the ledger (§18.5), and in same-user keeper mode (AN-27) the signed gate record is readable by the agent's own
-  account. The report states both limits. The message to the person before `report` names no clause. (Owner decision F1: the
-  collapse to three statuses; the alternative is four statuses with the limit written as "the status reveals whether any
-  clause failed with adequate power".)
+  account. The report states both limits. The message to the person before `report` names no clause. (Decided by the owner, 2026-12-04:
+  the collapse to three statuses.)
 - *Planning.* The pack declares each clause's planning SD with its provenance (source, n, date) and, for a clustered item
   set, a design effect; the keeper plans with these. At intake the sealed set is sized for the largest n over the clauses
   the pack declares as required (superiority and `guards_required`), each at the per-clause power 0.8^(1/m), m the number of
@@ -2143,7 +2180,7 @@ rule (AN-10), and the known limits above are known-limit entries with fixed ids 
 | AN-38 | Unchanged: no network, one writable output, read-only assets, no label in the container | Unchanged | Strengthened in one respect: an evaluator model's directory is bound by a hash and the pack and script by the environment hash, not by whatever the container holds. Weaker where the keeper's uid is the user's (same-user mode, AN-27), where the lock may be user-written (`user_added`) and where the stat comparison does not see a change that keeps size, time and inode |
 | AN-39 | Unchanged | Unchanged; AN-26's check runs for `seed_free`, sampled draws are a stated limit and a shared baseline draw makes the tests of later attempts dependent | Unchanged: the sampler schema and values are registered, hashed and named in the confirmation; a pack cannot widen them after registration |
 | AN-40 | Unchanged | Unchanged | Weakened on purpose: "correct" becomes "a property improved". The person's confirmation of the fixed sentence is recorded as coming from the owner's uid, and an agent with the user's shell can make it (AN-18); the protection is the pack the owner installed, the fixed sentence in the report and the headline qualifier |
-| AN-41 | Unchanged; the driver sees one of three statuses, and what one attempt tells it is bounded by the ledger, not hidden | Touched: one test of a composite null per attempt at alpha_j. The null is "the candidate is not superior, or some guard's margin is violated". A PASS needs every clause to reject; under a true composite null at least one clause's null is true and that clause rejects with probability at most alpha_j if its interval has level alpha_j (intersection-union, §3.5), so the probability of a PASS is at most alpha_j and the alpha is spent once. The mFDR statement holds for this null as registered (clauses, scorers, margins, cluster key); it says nothing about whether a margin is the right one, and it holds as far as each clause's interval has its nominal level (percentile or BCa, a stated number of clusters). Joint power is not bounded by the product (§18.13.4) | The agent proposes; a pack-declared ceiling, the keeper-rendered sentence and the person's confirmation bound the margin; in same-user mode the confirmation is the owner uid's (AN-18) |
+| AN-41 | Unchanged; the driver sees one of three statuses, and what one attempt tells it is bounded by the ledger, not hidden | Touched: one test of a composite null per attempt at alpha_j. The null is "the candidate is not superior, or some guard's margin is violated". A PASS needs every clause to reject; under a true composite null at least one clause's null is true and that clause rejects with probability at most alpha_j if its interval has level alpha_j (intersection-union, §3.5), so the probability of a PASS is at most alpha_j if each interval has exactly its level, and the alpha is spent once. The intervals do not: with the percentile interval over 30 to 38 clusters the simulated probability of a false PASS is 1.0 to 1.25 times alpha_j for the recipe's item structure (§18.13.4), so the mFDR statement is approximate, holds for this null as registered (clauses, scorers, margins, cluster key) and says nothing about whether a margin is the right one. Joint power is not bounded by the product (§18.13.4) | The agent proposes; a pack-declared ceiling, the keeper-rendered sentence and the person's confirmation bound the margin; in same-user mode the confirmation is the owner uid's (AN-18) |
 | AN-42 | Unchanged as to what is sealed; no claim that training never saw the sealed items is made for any reference project, and for public items the seal protects the choice among candidates only | Unchanged | The overlap check is the keeper's own function on a list that the user's statement hashes; it finds exact key matches in an honest statement and cannot find what training read |
 
 ## Notes for the overview and sibling documents
