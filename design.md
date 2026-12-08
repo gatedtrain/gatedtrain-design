@@ -1,6 +1,8 @@
 # gatedtrain, a Composable Post-Training Framework: Overview
 
-**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revisions 32 and 33) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revisions 32 to 34) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+
+**Revision:** 34 (2026-12-08, draft). Owner decision of 2026-12-07 on the fourth implementation review (A1): a guard registration is refused when the effective number of clusters G_eff = (sum m)^2 / sum m^2 is below 25, on top of `min_clusters` 30, because the studentized interval is liberal when a few clusters hold much of the items (measured on the implemented gate: 1.1 to 2.6 times alpha_j below the rule, about 1.0 to 1.3 at 25 and above); the signed limit, the report and the checklist state the measured ranges. The deviations of the implementation from revision 33 are absorbed or reworked (deltas 15, 18, 19, 20, 22; review 4 A2 to A8); the degrees-of-freedom share of the plan is stated as a fitted constant with a marked placeholder for its final value (table "Revision 34 changes").
 
 **Revision:** 33 (2026-12-07, draft). Owner decision of 2026-12-07: the guard clauses of AN-41 use a studentized cluster interval (the BCa wording and the "about 1.2 to 1.25 times alpha_j" claim are withdrawn; the measured multiples are in 05 §18.13.4) with `min_clusters` 30; the keeper refuses the singular clause form and any clause field the framework does not set, checks the clause-set binding at every grant, and shows the driver three statuses with CRASHED only after the grant; the implementation's design deltas and the three reviews of its first commits are folded into 05 §18.13 (AN-38 to AN-42, AN-19 unchanged); `MAX_OVERLAP_KEYS` 200,000 and `MAX_OVERLAP_KEY_BYTES` 16 MiB (table "Revision 33 changes"). The gate library gains the interval variant `studentized`; the alpha-investing rule and the trust stages are unchanged.
 
@@ -914,4 +916,39 @@ Action: **adopted** (into the text), **reworked** (the text says something diffe
 | Review 3 L1 (cluster labels, cluster share) | labels adopted in the report; a bound on the largest cluster's share is an open item | R33-1, 05 §18.7 |
 | Review 3 L2, L3, L4, L5 | adopted (L5 is fail-closed and stated) | R33-6, R33-7 |
 | Implementation: planning SD provenance, smoke items, intake sizing by guard, `verify` through a real project directory | checklist (implementation tasks) | checklist 0.3 |
+
+## Revision 34 changes
+
+The owner's decision of 2026-12-07 (review 4 A1) and the deviations of the implementation's commits `22ea878` to `7566f62` from revision 33 (`AI-NATIVE-REV31-IMPL-DELTAS.md`, deltas 15 to 22; `AI-NATIVE-REV31-IMPL-REVIEW-4.md`, the maintainers' record, not published) are written into the design.
+
+| ID | File and section | Change | Reason | Source |
+|---|---|---|---|---|
+| R34-1 | 05 §18.13.4 (new bullets "The number and the size of the clusters" and "What the refusal reveals"), §18.9 (AN-16 limit), §18.13.7, §18.7, rule index | A guard registration is refused below `MIN_EFFECTIVE_CLUSTERS` 25 effective clusters, G_eff = (sum m)^2 / sum m^2, as well as below 30 clusters; the measured multiples of alpha_j with uneven clusters replace the even-cluster figures as the basis of the claim; why the refusal reveals one bit per sealed set and no more than the `min_clusters` refusal; the `oracles` limit names it | The studentized interval measured 1.1 to 2.6 times alpha_j when a few clusters hold much of the items (G_eff 8 to 18) and about 1.0 to 1.3 at G_eff of 25 and more; `min_clusters` counts clusters, not effective clusters | Owner decision 2026-12-07; implementation review 4 A1 |
+| R34-2 | 05 §18.13.4 (limit `guard_intervals`, "What was measured") | The signed limit states the ranges for G_eff of at least 25 (0.99 to 1.12 guard, 0.99 to 1.27 superiority) and below it (1.1 to 2.6), names the maintainers' re-implementation and the reviewer's run, and no longer says "in a simulation of this gate" | The earlier text concluded "about alpha_j" from even clusters only | Review 4 A1, A8; delta 22 reworked |
+| R34-3 | 05 §18.13.4 (slow test) | The oracle test covers both clause types, 30 and 38 clusters, the bound 1.3 on each attempt, 10,000 replicates with set-hash seeds and one uneven cell at G_eff about 25 | The first implementation's test was one clause type, 30 clusters, pooled over the three attempts, 1,000 replicates, and four mutants of the interval survived it | Review 4 A3 |
+| R34-4 | 05 §18.13.4 (Planning) | The plan's degrees-of-freedom share is a fitted constant `STUDENTIZED_DF_SHARE`, with a marked placeholder for the final value and its measured deviation (to be entered after the implementer's refit); the plan is for 30 even clusters, a lower bound for even and optimistic for uneven clusters; the constant's test uses draws not used for the fit | 0.5 was fitted to the maintainers' own simulation, which was not the gate; against the gate it missed by up to 0.037; "within 0.01" was not reproduced | Review 4 A2; delta 19 reworked |
+| R34-5 | 05 §18.13.4 (form of a registration) | The one-clause `clauses` form for a clustered pack stays the rule; the first implementation's refusal of it (delta 15) is a gap to close in code | A clustered superiority-only registration must resample clusters, which only the `clauses` form does | Review 4 A4; delta 15 |
+| R34-6 | 05 §18.13.4 (binding, interval) | The binding covers every field of every clause, the pinned bootstrap, the sampler and the seeds, so a retry with another sampler is `post_hoc`; a pack without a cluster key keeps item resampling with the gate's default interval and its clauses carry no variant | The code is stricter than revision 33 (delta 20) and safe; a guard registration on a pack without a cluster key could not use a cluster interval | Review 4 A5; deltas 18, 20 |
+| R34-7 | Header, status lines | Revision 34 (draft); the status lines of every document name it | — | — |
+
+### Revision 34: findings and deltas, resolution
+
+No owner decision is left open. Action: **adopted**, **reworked** (the text says something other than the code), **checklist**.
+
+| ID | Action | Where |
+|---|---|---|
+| A1 (G_eff, signed limit) | adopted: the rule of the owner's decision | R34-1, R34-2 |
+| A2 (degrees-of-freedom share) | adopted as a fitted constant with a placeholder for the final value | R34-4 |
+| A3 (slow test) | adopted into the text; checklist | R34-3 |
+| A4 (one-clause form) | reworked: the text stands, the code closes the gap | R34-5 |
+| A5 (binding covers sampler) | adopted | R34-6 |
+| A6 (resolution not refused, no `continuous`) | the text stands (a scorer that declares neither is refused); an implementation gap, conservative, no false PASS; checklist | checklist 0.4 |
+| A7 (untested branches) | checklist | checklist 0.4 |
+| A8 (wording of the limit, CHANGELOG) | adopted in the limit text; the CHANGELOG is code-side | R34-2 |
+| Delta 15 | reworked (R34-5) |  |
+| Delta 18 (variant needs a cluster key) | adopted: a pack without a cluster key keeps item resampling | R34-6 |
+| Delta 19 (planning with the share 0.5) | reworked: a fitted constant, placeholder | R34-4 |
+| Delta 20 (binding) | adopted, stricter than revision 33 | R34-6 |
+| Delta 21 | adopted (statements already in the text) |  |
+| Delta 22 (signed limit numbers) | reworked: the numbers hold for G_eff of at least 25 | R34-2 |
 
