@@ -1,6 +1,8 @@
 # gatedtrain, a Composable Post-Training Framework: Overview
 
-**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revision 32) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revisions 32 and 33) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+
+**Revision:** 33 (2026-12-07, draft). Owner decision of 2026-12-07: the guard clauses of AN-41 use a studentized cluster interval (the BCa wording and the "about 1.2 to 1.25 times alpha_j" claim are withdrawn; the measured multiples are in 05 §18.13.4) with `min_clusters` 30; the keeper refuses the singular clause form and any clause field the framework does not set, checks the clause-set binding at every grant, and shows the driver three statuses with CRASHED only after the grant; the implementation's design deltas and the three reviews of its first commits are folded into 05 §18.13 (AN-38 to AN-42, AN-19 unchanged); `MAX_OVERLAP_KEYS` 200,000 and `MAX_OVERLAP_KEY_BYTES` 16 MiB (table "Revision 33 changes"). The gate library gains the interval variant `studentized`; the alpha-investing rule and the trust stages are unchanged.
 
 **Revision:** 32 (2026-12-04, draft). Fixes the gaps that the first implementation of AN-38 and AN-39 found in revision 31 (the container's view of a baseline from `base_weights`, the value of `MAX_SAMPLED_DRAWS`, where a refusal can happen when a project does not yet know its pack, the pack's label policy at intake, kinds and batch generators, `environment_sha256` for kinds, the asset fingerprint of ancestor directories, a keeper that refuses to start on a failing locked asset) and adds the missing AN-19 text for `gatedtrain setup guide` (05 §18.13, §18.9; table "Revision 32 changes"). No trust invariant changes.
 
@@ -856,4 +858,60 @@ Design defects found while implementing AN-38 and AN-39 in the prototype's devel
 | G32-6 | fixed | 05 §18.13.1 (R32-6) |
 | G32-7 | fixed, decided here: refuse the start (no owner decision needed; it is the stricter and simpler of the two, the owner's lock entry is the opt-in, and a refusal names the asset) | 05 §18.13.1 (R32-7) |
 | G32-8 | fixed | 05 §18.9 AN-19, rule index (R32-8) |
+
+## Revision 33 changes
+
+The owner's decision of 2026-12-07 on the guard interval, the design deltas of the implementation of AN-38 to AN-42 (`AI-NATIVE-REV31-IMPL-DELTAS.md`, 17 deltas) and the three implementation reviews (`AI-NATIVE-REV31-IMPL-REVIEW-1` to `-3`, the maintainers' record, not published) are written into the design. The simulation of the implemented gate is `SIM-GUARD-IMPLEMENTED-GATE-RESULTS.md`. Revision 31's statement that the gate library is unchanged no longer holds for guard projects: the library gains `bootstrap_variant: studentized` (05 §3.4).
+
+| ID | File and section | Change | Reason | Source |
+|---|---|---|---|---|
+| R33-1 | 05 §3.1, §3.4, §18.13.4, §18.13.7, §18.7 | Guard clauses use `bootstrap_variant: studentized` (a cluster bootstrap-t) on every clause, `min_clusters` 30; the measured multiples of alpha_j replace the "about 1.2 to 1.25" claim (guard at its boundary: BCa 1.26 to 1.96, percentile 1.21 to 1.79, studentized 1.00 to 1.03; superiority at its boundary with the studentized interval 0.96 to 1.23); the power cost (joint power at most about 0.04 lower at the third attempt) and the plan's optimism are stated; a slow test of the implemented gate with the bound 1.3 is required; the ledger cell, the report limit `guard_intervals` and the open item follow | The statement of revision 32 was measured for a percentile interval that no keeper uses; the implemented BCa gate measured 1.26 to 1.96 | Owner decision 2026-12-07; implementation review 3 H4; `SIM-GUARD-IMPLEMENTED-GATE-RESULTS.md` |
+| R33-2 | 05 §18.13.4 (form, fields) | A pack that declares `guards_required` or `cluster_key` is registered in the `clauses` form only, every required guard and the cluster key present, and the keeper refuses the singular form; the `clauses` form may hold one superiority clause and no guard; clause fields other than role, name, evaluator, direction, margin and cluster key are the framework's (a whitelist, the same seeds for every clause, `bootstrap_variant: studentized`, the bootstrap replicates and the seed pinned); `registration._check_multi` accepts a library or pack scorer as evaluator and the one-clause form | The superiority-only singular form bypassed every guard check and resampled items; an agent-chosen clause field made one clause MISSING and turned the status into an oracle; 100 replicates give a liberal test. Delta 15 of the implementation (a clustered pack needs at least one guard) is reworked: it is a restriction of `_check_multi`, not a design rule | Review 3 H1, H3, M1, M4; deltas 1, 15, 17; owner request |
+| R33-3 | 05 §18.13.4 (binding) | The clause-set binding is checked at `register` and again at every grant before the claim; a different set registers `post_hoc`; sampler and seeds are not bound and the report says so | A weak set registered before the first attempt defeated the binding | Review 3 H2; delta 3 |
+| R33-4 | 05 §18.13.4 (driver) | The gate result, the report and the driver carry PASS, NOT_PASSED, CRASHED; CRASHED only for a crash after the grant, every other non-PASS including a gate MISSING is NOT_PASSED | MISSING mapped to CRASHED was a per-clause oracle | Review 3 H3; deltas 2, 16 |
+| R33-5 | 05 §18.13.4 (who decides) | `confirm` takes `role` and `clause`; a guard's confirmation holds `rendered_sha256`; the superiority confirmation carries the keeper's planning sentence (whole percent); a required clause of a sentence is compared as a delimited whole ending in a full stop | A prefix of a confirmed seed list matched | Deltas 4, 6, 12; review 2 N1 |
+| R33-6 | 05 §18.13.4 (planning) | The framework fixes the planning effect and power and the keeper refuses another; the pack declares the SD with provenance and may declare `cluster_design_effect` (planning only); intake sizes for the superiority clause alone; `register` takes `accept_inconclusive` (the stage's decision, not the owner uid's); the certifiable margin is at the per-clause power and the report names it; the plan is stated to be optimistic | Delta 5's "fixed SD" is reworked: the SD stays the pack's, with provenance (an open implementation gap); the rest of deltas 5, 7, 8, 9 is adopted | Deltas 5, 7, 8, 9; review 3 L2 |
+| R33-7 | 05 §18.13.4 (items, ledger) | A scorer used by a clause declares `resolution` or `continuous: true`, in the `clauses` form whatever the number of clauses; the first three bids are 0.02375, 0.011586, 0.005725; the cluster labels are the data's and the report says so | The resolution rule applied only when declared; the maintainers' script used rounded alphas | Review 3 L1, L3, L4 |
+| R33-8 | 05 §18.13.6 | Report schema 4 carries `features` and `qualifiers`; `verify` compares them and refuses a version 3 report of a capability project; the limits `guard_visibility` and `guard_intervals` join the list; a keeper without schema 4 refuses `report` for a capability project | A label-free or by-reference project was reported without the mandatory qualifiers | Deltas 10, 11; review 2 N4 |
+| R33-9 | 05 §18.13.1 (AN-38) | The stat fingerprint is taken before and after the hashing; each generator script is fingerprinted before and after the environment record, compared before the grant, after the grant and after the run, and a script path that is a link is refused; a third comparison after the container exits; files are opened without following links; the limits of the fingerprint are stated; the baseline record of a `baseline_asset` is the keeper's own | The design claimed that a changed script is refused, and the code did so only across a keeper restart | Review 1 M1, M2, L1, L4; review 2 N2, L1, L6; delta 13 |
+| R33-10 | 05 §18.13.2 (AN-39) | The keeper recomputes the sampler clause and refuses a kind unless the project's matching confirmation contains it; `confirm` shows it; bounds within 2^53, `seconds_per_item_seed` at most 10^9 and measured at the schema's largest values; the worst-case clause fits 4,000 characters | The owner never saw the agent's sampler values; a clause could exceed the cap | Review 1 H1, L2, L3; review 2 N1, L3 |
+| R33-11 | 05 §18.13.3 (AN-40), §18.13.5 (AN-42) | `allow_label_free` has a layout key and a `setup keeper` option in both modes; `register` refuses a pack and generator that do not match for AN-40 and AN-42; the intake carries the public-items hash the stage states and `register` compares it with the pack's; `MAX_OVERLAP_KEYS` 200,000 and `MAX_OVERLAP_KEY_BYTES` 16 MiB with the request-cap arithmetic | Two refusals waited for `evaluate`; the intake cannot know the pack | Review 2 L2, L4, L5; delta 14; owner decision |
+| R33-12 | Header, status lines | Revision 33 (draft); the status lines of every document name it | — | — |
+
+### Revision 33: deltas and review findings, resolution
+
+Action: **adopted** (into the text), **reworked** (the text says something different from the code's delta, reason given), **rejected**, **checklist** (a test or an implementation task, no design text), **open item**. No owner decision is left open.
+
+| ID | Action | Where |
+|---|---|---|
+| Delta 1 (`_check_multi` takes scorers) | adopted | R33-2 |
+| Delta 2 (statuses) | adopted with the CRASHED rework | R33-4 |
+| Delta 3 (binding) | adopted, strengthened (every grant) | R33-3 |
+| Delta 4 (`rendered_sha256`) | adopted | R33-5 |
+| Delta 5 (fixed planning inputs) | adopted for the effect and power; the fixed SD reworked (the pack's SD with provenance stays the rule, an implementation gap) | R33-6 |
+| Delta 6 (planning sentence on the superiority confirmation) | adopted | R33-5 |
+| Delta 7 (`accept_inconclusive` at `register`) | adopted, with the statement that it is the stage's decision | R33-6 |
+| Delta 8 (`cluster_design_effect`) | adopted | R33-6 |
+| Delta 9 (certifiable margin at the per-clause power) | adopted | R33-6 |
+| Delta 10 (two limit ids) | adopted; `guard_intervals` carries the measured text | R33-1, R33-8 |
+| Delta 11 (`features`, `qualifiers`) | adopted | R33-8 |
+| Delta 12 (`confirm` arguments) | adopted | R33-5 |
+| Delta 13 (`baseline_asset` arm) | adopted | R33-9 |
+| Delta 14 (`--allow-label-free` layout key and option) | adopted; the asset directory's layout key and the printing of `--asset-lock` and `--asset-dir` by `setup keeper` remain the text's rule and an implementation gap | R33-11 |
+| Delta 15 (clustered pack needs a guard) | reworked: a restriction of `_check_multi`, extended to the one-clause `clauses` form | R33-2 |
+| Delta 16 (CRASHED only after the grant) | adopted | R33-4 |
+| Delta 17 (clause fields and bootstrap are the framework's) | adopted | R33-2 |
+| Review 1 H1, M1, M2, L1, L2, L3, L4 | adopted | R33-9, R33-10 |
+| Review 1 M3 (report content of assets) | open implementation item (schema 4) | R33-8 |
+| Review 2 N1, N2, L1, L3 | adopted | R33-5, R33-9, R33-10 |
+| Review 2 N3 (wiring untested) | checklist | checklist 0.3 |
+| Review 2 N4 (report lacks the qualifiers) | adopted: the keeper refuses `report` until schema 4 | R33-8 |
+| Review 2 L2, L4, L5, L6 | adopted | R33-11, R33-9 |
+| Review 3 H1, H2, H3 | adopted | R33-2, R33-3, R33-4 |
+| Review 3 H4 | adopted: studentized interval (owner decision 2026-12-07) | R33-1 |
+| Review 3 M1, M4 | adopted | R33-2, R33-3 |
+| Review 3 M2, M3 (tests, mutants) | checklist | checklist 0.3 |
+| Review 3 L1 (cluster labels, cluster share) | labels adopted in the report; a bound on the largest cluster's share is an open item | R33-1, 05 §18.7 |
+| Review 3 L2, L3, L4, L5 | adopted (L5 is fail-closed and stated) | R33-6, R33-7 |
+| Implementation: planning SD provenance, smoke items, intake sizing by guard, `verify` through a real project directory | checklist (implementation tasks) | checklist 0.3 |
 
