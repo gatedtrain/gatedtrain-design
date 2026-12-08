@@ -1,6 +1,8 @@
 # gatedtrain, a Composable Post-Training Framework: Overview
 
-**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revisions 32 to 34) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+**Status:** Proposed design; a prototype (`gatedtrain` 0.7.2, a separate repository) implements revision 29 except the training-seed unit of revision 20 (05 §3.3); revision 30 is implemented on a development branch of the prototype and is not yet in a release. Revision 31 (AN-38 to AN-42, 05 §18.13, amended in revisions 32 to 35) is a draft that no release implements; AN-38 and AN-39 are being implemented on a development branch of the prototype. **Frozen until G0 closes — changes only through G0 outcomes, entries in `open-issues.md`, or design defects found during implementation (DA3-4 as amended in revision 10).** Sub-designs 03 and 07, and the P3+ parts of 04 and 06, carry the status **"Direction — detailed review after G0"** (R8-20).
+
+**Revision:** 35 (2026-12-08, draft). Owner decision of 2026-12-08: a guard registration is also refused when the largest cluster holds more than a cap share of the sealed items (`MAX_CLUSTER_SHARE`; the value is a marked placeholder until the implementer's cap table is entered); the three cluster refusals (fewer than 30 clusters, fewer than 25 effective clusters, a too large cluster) are one refusal with one count-free text for every failing set, so the existing count refusal no longer states the count; the one-clause `clauses` form of a clustered pack, the `resolution`/`continuous` declaration of a scorer and the slow oracle's confidence rule are written as mechanisms; the implementation's deltas 15 to 26 are absorbed or reworked (table "Revision 35 changes"). **Open placeholders: `[CAP]` and `[MEASURED WITH CAP]` in 05 §18.13.4 and §18.13.7.**
 
 **Revision:** 34 (2026-12-08, draft). Owner decision of 2026-12-07 on the fourth implementation review (A1): a guard registration is refused when the effective number of clusters G_eff = (sum m)^2 / sum m^2 is below 25, on top of `min_clusters` 30, because the studentized interval is liberal when a few clusters hold much of the items (measured through the implemented gate: 1.1 to 3.1 times alpha_j below the rule; 0.9 to 1.4, about 1.1 on average, about 1.3 where one cluster holds 12% or more of the items and up to 1.65 for heavy-tailed scores above it, on 144,000 accepted sets); the signed limit, the report and the checklist state the measured ranges. The deviations of the implementation from revision 33 are absorbed or reworked (deltas 15, 18, 19, 20, 22; review 4 A2 to A8); the degrees-of-freedom share of the plan is stated as the fitted constant 0.85 of the effective clusters' K - 1, with its measured deviation 0.019 (table "Revision 34 changes").
 
@@ -951,4 +953,37 @@ No owner decision is left open. Action: **adopted**, **reworked** (the text says
 | Delta 20 (binding) | adopted, stricter than revision 33 | R34-6 |
 | Delta 21 | adopted (statements already in the text) |  |
 | Delta 22 (signed limit numbers) | reworked: the numbers hold for G_eff of at least 25 | R34-2 |
+
+## Revision 35 changes
+
+The owner's decision of 2026-12-08 (cluster-share cap) and the implementation's deltas 15 to 26 (`AI-NATIVE-REV31-IMPL-DELTAS.md`; the maintainers' record, not published) are written into the design. The value of the cap waits for the implementer's cap table (`SIM-GUARD-EFFECTIVE-CLUSTERS-RESULTS.md` and its successor); until it is entered the text carries the marked placeholders `[CAP]` and `[MEASURED WITH CAP]`, and this revision must not be tagged before they are replaced.
+
+| ID | File and section | Change | Reason | Source |
+|---|---|---|---|---|
+| R35-1 | 05 §18.13.4 (new bullet "The share of the largest cluster"), §18.13.7, §18.7, rule index | A guard registration is refused when the largest cluster holds more than `MAX_CLUSTER_SHARE` of the sealed items; the value is the placeholder `[CAP]`, to be the one that keeps the measured size within 1.3 times alpha_j in every accepted bin | With at least 25 effective clusters the guard still passed about 1.3 times alpha_j in sets where one cluster held 12% or more of the items; G_eff does not see one large cluster among many small ones | Owner decision 2026-12-08; delta 23 |
+| R35-2 | 05 §18.13.4 ("What the refusals reveal"), §18.9 (AN-16 limit) | The three cluster refusals are one refusal with one text for every failing set, naming the three constants and nothing from the sealed set (no count, G, G_eff, share or failing rule); one bit per sealed set, with the argument that it is no more than the agent may learn | The first implementation stated the count in the refusal for too few clusters, which is more than a bit about the data | Owner's rule (count-free refusal); delta 23 reworked |
+| R35-3 | 05 §18.13.4 (form of a registration) | The mechanism of the one-clause `clauses` form: `check_contents` accepts it when the pack declares a cluster key, and everywhere else two clauses or more are still needed | The first implementation refused it, so a clustered pack with no required guard could not register | Review 4 A4; delta 15 |
+| R35-4 | 05 §18.13.4 (items a scorer cannot score) | A scorer declares `resolution` or `continuous: true`, not both; a pack entry that declares both or neither is refused at pack load; `register` refuses a clause whose scorer's `resolution` exceeds 0.1 of its margin | The first implementation printed "resolution not declared" and refused nothing, and had no `continuous` key | Review 4 A6 |
+| R35-5 | 05 §18.13.4 (what was measured: the slow test) | The oracle's rule: both clause types, 30 and 38 clusters and one accepted uneven set, per attempt with 10,000 replicates, a cell fails when its size is confidently above 1.3 times alpha_j, the pooled size within 0.8 to 1.2, an exact pure-Python reference of the bound and p-value; a strict per-attempt 1.3 is a manual run | A strict bound needs about 8,000 sets per cell and attempt (about 40 minutes), beyond a test's budget | Delta 26 (revision 34 required the strict per-attempt bound) |
+| R35-6 | Header, status lines | Revision 35 (draft), with open placeholders | — | — |
+
+### Revision 35: deltas 15 to 26, resolution
+
+Action: **adopted** (already in the text), **reworked**, **placeholder** (waits for the cap table). No owner decision is left open except the value of the cap, which follows the table.
+
+| ID | Action | Where |
+|---|---|---|
+| Delta 15 (clauses form only; one-clause form refused) | adopted for the singular form; the one-clause refusal reworked | R33-2, R35-3 |
+| Delta 16 (CRASHED only after the grant) | adopted | R33-4 |
+| Delta 17 (framework clause fields, 10,000 replicates, set-hash seed) | adopted | R33-2 |
+| Delta 18 (studentized variant on clustered packs) | adopted | R34-6 |
+| Delta 19 (planning with 0.5 of G - 1) | superseded by delta 24 | R34-4 |
+| Delta 20 (binding covers every field, bootstrap, sampler) | adopted | R34-6 |
+| Delta 21 (acceptance by confirming the planning sentence; labels the data's; resolution) | adopted; the resolution refusal as a mechanism | R33-6, R35-4 |
+| Delta 22 (signed limit numbers) | superseded by the measured ranges | R34-2 |
+| Delta 23 (G_eff 25, one bit, message states no number from the set; the count refusal still states the count) | adopted for G_eff; the count refusal reworked to be count-free; the maximum share is R35-1 | R34-1, R35-1, R35-2 |
+| Delta 24 (0.85 of the effective clusters' K - 1, plan at the floor) | adopted | R34-4 |
+| Delta 25 (statements in the limit and the planning sentence) | adopted | R34-2 |
+| Delta 26 (slow oracle: confident bound and pooled window) | adopted into the text, replacing the strict per-attempt bound | R35-5 |
+| Value of `MAX_CLUSTER_SHARE` and the figures with the cap | placeholder: `[CAP]`, `[MEASURED WITH CAP]` | R35-1 |
 
