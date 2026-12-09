@@ -909,9 +909,9 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
   generator assets (AN-38), sampler kinds (AN-39), label-free items with a fixed "no ground truth" sentence and the person's
   confirmation per project (AN-40), guard clauses (AN-41) and training data by reference (AN-42).
 - **Decided in revision 35:** the owner's decision of 2026-12-08 that a guard registration is also refused when the largest
-  cluster holds more than a cap share of the sealed items (the value is a marked placeholder until the cap table is entered);
+  cluster holds more than a cap share of the sealed items (the cap is 12%, from the cap table);
   the three cluster refusals are one count-free text; the one-clause `clauses` form, the resolution declaration and the slow
-  oracle are written as mechanisms; deltas 15 to 26 of the implementation are absorbed (table "Revision 35 changes").
+  oracle are written as mechanisms; deltas 15 to 31 of the implementation are absorbed (table "Revision 35 changes").
 - **Decided in revision 34:** the owner's decision of 2026-12-07 that a guard registration is refused below 25 effective
   clusters, on top of `min_clusters` 30 (§18.13.4); the deviations of the implementation's deltas 15, 18, 19, 20 and 22
   from revision 33 are absorbed (table "Revision 34 changes" in the overview).
@@ -927,12 +927,16 @@ agent (§18.10). The drivers are not part of step 1; the local backend is define
   reserved for it (AN-43 and above are free). (3) The generator's time limit (AN-25) and the 64 MiB limit of the intake file
   (AN-6) are unchanged; whether a diffusion, video or simulator generator fits the time limit is unmeasured. (4) The joint
   power of guard clauses is the product of the clauses' powers (§3.5), exact only for independent clauses, and the
-  size of a clause at a small alpha_j was simulated for the recipe's structure only (§18.13.4: 0.9 to 1.4 times alpha_j through the gate over 144,000 accepted sets, about 1.1 on average and about 1.3 where
-  one cluster holds 12% or more of the items, up to 1.65 for heavy-tailed scores); bounded scores, correlated clauses and
-  other n are not simulated, the cluster labels are the data's, the degrees-of-freedom share of the plan (0.85) is a fitted
-  constant with a deviation of 0.019, and the implementation carries the simulation as a slow test of its own gate with the bound of 1.3 times alpha_j on each attempt. (5) An asset is hashed when the keeper starts and its
+  size of a clause at a small alpha_j was simulated for the recipe's structure only (§18.13.4: 0.9 to 1.3 times alpha_j through the gate over accepted sets with a largest cluster of at most 12%, about 1.06 on
+  average; about 1.3 on average and up to 1.7 for heavy-tailed scores); bounded scores, correlated clauses and other n are not
+  simulated, the cluster labels are the data's, the degrees-of-freedom share of the plan (0.85) is a fitted constant with a
+  deviation of 0.019, and the implementation carries the simulation as a slow test of its own gate (§18.13.4). (5) An asset is hashed when the keeper starts and its
   ownership and stat fingerprint are checked before each run, so a same-user keeper does not hold an asset back from the user's own account (AN-27);
-  the cost of hashing a large asset is unmeasured. (6) The overlap check of AN-42 finds exact key matches only, is a membership oracle for the sealed items, and a reference project has no claim about what training read. (7) Before
+  the cost of hashing a large asset is unmeasured. (6) The overlap check of AN-42 finds exact key matches only, is a membership oracle for the sealed items, and a reference project has no claim about what training read. (8) **Open owner decision: heavy-tailed scores.** The cap and the cluster rules do not fix the size of a guard
+  or superiority clause for heavy-tailed scores (about 1.3 times alpha_j on average, up to 1.7); no rule is written. The options,
+  each needing its own simulation over heavy-tailed laws and its own power cost, are a test at the gate on the observed paired
+  differences (a bound on their sample kurtosis, the clause INCONCLUSIVE above it) and a more robust interval (a wild cluster
+  bootstrap-t, a winsorized mean or a jackknife standard error); the signed limit states the range meanwhile. (7) Before
   any implementation of AN-38, AN-40 or AN-42 an independent review with an attacker's view is required, and one by a
   statistician for AN-41; the maintainers approve each rule.
 - **Step 3b:** the text scenario pack, the GPU end to end through `gatedtrain project`, and one recipe smoke re-run
@@ -2122,9 +2126,10 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   guard check and resamples items, not clusters). The `clauses` form may hold one superiority clause and no guard, so a
   clustered pack that requires no guard registers in it. `registration._check_multi` is extended for this: it accepts a
   library or pack scorer of AN-17 as a clause's evaluator (it took only the older evaluator ids), accepts a one-clause
-  `clauses` form when the pack declares a cluster key, and holds the clause fields below. `check_contents` accepts a `clauses` form of one clause when the keeper's guard check
-  runs, that is when the pack declares a cluster key (the one clause is the superiority clause); everywhere else a
-  `clauses` form still needs two clauses or more, as before. The first implementation refused the one-clause form (its delta
+  `clauses` form when the pack declares a cluster key, and holds the clause fields below. `check_contents` accepts a `clauses` form of one clause on the AI-native paths when the keeper's guard check
+  runs, that is when the pack declares a cluster key and requires no guard (the one clause is the superiority clause, and the
+  driver writes this form); the gate library keeps its revision 18 rule of two clauses or more, and the guard shape check takes
+  one to three clauses. The singular form stays refused on such a pack. The first implementation refused the one-clause form (its delta
   15), a gap against this text that is closed in code, not in the text: a clustered superiority-only registration must
   resample clusters, which only the `clauses` form does, so refusing it would make a cluster key unusable without a guard.
 - *Who decides what.* The scenario pack declares each guard it supports: `guard: {name, protects, max_margin}` on the
@@ -2185,30 +2190,41 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   reason is a measurement through the implemented gate (450 items, design effect 1.506, normal noise unless stated, 10,000
   replicates, a bootstrap seed per set as the keeper derives it from the set hash; the maintainers' record of this revision).
   Before the rule, the studentized interval passed 1.1 to 1.9 times alpha_j for a clause at its boundary when three clusters
-  held half of the items (G_eff 13 to 15) and 1.6 to 3.1 times when one cluster held 40% (G_eff 8). After the rule, over
+  held half of the items (G_eff 13 to 15) and 1.6 to 3.1 times when one cluster held 40% (G_eff 8). With the two cluster rules alone, over
   144,000 sets that the keeper would accept (twelve cells of cluster-size laws: lognormal, Dirichlet, Pareto, three clusters
   holding 30%; 30 to 100 clusters; 12,000 sets per cell), a clause at its boundary passed 0.9 to 1.4 times alpha_j by cell, and
   on average 1.05, 1.09 and 1.14 times at the three attempts for a guard and 1.07, 1.10 and 1.17 for the superiority clause;
-  in the sets where one cluster holds 12% or more of the items the guard passed about 1.3 times (1.29, 1.27, 1.30; fewer than
-  12% gives 1.0 to 1.2); and for heavy-tailed scores (t with 3 degrees of freedom) up to 1.65 times (guard 1.13 to 1.55,
-  superiority 1.23 to 1.65). The size rises with the attempt number. The rule therefore does not make the size alpha_j: the
-  measured size is about 10% above it on average and about 30% above it in the worst bins, and one given sealed set is one draw
-  that can be worse than its bin. The worst case of the composite null is the clause with the true null at its boundary and
-  the other passing surely, so these are the false-PASS multiples of alpha_j. The next bullet caps the share of the largest
-  cluster, which is the bin where the measured size was highest. The maintainers' own first simulation drew Dirichlet-4 sizes (G_eff 26 to 33)
-  and so measured the benign case only.
+  in the sets where one cluster holds 12% or more of the items the guard passed about 1.3 times; the size rises with the
+  attempt number. Those two rules therefore do not make the size alpha_j, and the next bullet adds the cap on the largest
+  cluster that the bins above 14% called for. The worst case of the composite null is the clause with the true null at its
+  boundary and the other passing surely, so these are the false-PASS multiples of alpha_j. The maintainers' own first
+  simulation drew Dirichlet-4 sizes (G_eff 26 to 33) and so measured the benign case only.
 - *The share of the largest cluster.* The keeper also refuses a guard registration in which the largest cluster holds more
-  than `MAX_CLUSTER_SHARE` of the sealed items, [CAP: placeholder of the revision 35 draft; the value is the one that the
-  implementer's cap table shows keeps the measured size of a clause at its boundary within the bound of 1.3 times alpha_j in
-  every accepted bin, to be entered here, in the signed limit and in the test; owner decision of 2026-12-08 on the rule, the
-  value follows the table]. The reason is the bin of the previous bullet: with one cluster at 12% or more of the items the
+  than `MAX_CLUSTER_SHARE` of the sealed items, 12% (decided by the owner, 2026-12-08, the value from the cap table of the
+  maintainers' record). The reason is the bin the previous figures show: with one cluster at 12% or more of the items the
   guard passed about 1.3 times alpha_j although the set had at least 25 effective clusters, and the effective number of
-  clusters does not see a single large cluster among many small ones.
+  clusters does not see a single large cluster among many small ones. How 12% was chosen: through the gate, 144,000 sets for
+  the fit and 228,000 sets of normal scores with fresh seeds for the check, every set an accepted registration under the
+  other two rules: with the largest cluster up to 14% of the items the accepted sets passed 0.9 to 1.3 times alpha_j in every
+  bin (pooled 0.95 to 1.17), and the excess starts at 14% (1.25 in a controlled cell with one large cluster, up to 1.7 where
+  several clusters are large); 12% is the loosest tested cap under that point and sits two points below it, because the
+  excess depends on the shape of the sizes (the next tested cap, 15%, admits the 14 to 15% sets). With the cap at 12% the
+  accepted sets passed 1.06 times alpha_j pooled for a guard and 1.04 to 1.09 for the superiority clause, and the worst
+  cluster-size law 1.20 to 1.21. What it costs: the cap refuses nothing more for equal or Dirichlet-4 sizes with 38 or more
+  clusters (the recipe's structure), 0.2 to 0.7% more for lognormal(0.7) at 38 clusters and lognormal(1) at 80, 4 to 6% more
+  for lognormal(1) at 60 and lognormal(1.3) at 80, and 9% more for Pareto(1.2) at 100 clusters (laws that the effective-cluster
+  floor already refuses 2 to 7% of); a cap of 6 or 7% would refuse 3 to 15% of the recipe's own structure. **Heavy-tailed
+  scores are not fixed by the cap.** With scores of t(3) noise a clause at its boundary passed about 1.3 times alpha_j on
+  average (guard 1.26, 1.35, 1.53 at the three attempts, with or without the cap), up to 1.7 in single cells and 2.07 for
+  the superiority clause with one cluster of 15% (which the cap refuses); skewed scores were conservative (0.9). The keeper
+  does not look at the scores' tails at `register`, because the candidate's scores exist only at the attempt, and this
+  revision adds no rule for them: the signed limit says it, and a heavy-tail rule is an open owner decision (§18.7, item 8).
 - *What the refusals reveal.* The three refusals of this rule (fewer than `min_clusters` clusters, fewer than
   `MIN_EFFECTIVE_CLUSTERS` effective clusters, a largest cluster above `MAX_CLUSTER_SHARE`) are one refusal with one text for
   every set that fails any of them: the text states the three constants and nothing taken from the sealed set, neither a
-  count, G, G_eff, a share nor which rule failed. (The first implementation stated the count in the refusal for too few
-  clusters; that is reworked here, since a count is more than a bit about the data.) What it discloses is one bit about the
+  count, G, G_eff, a share nor which rule failed. (The first implementation gives the effective-cluster and the cap refusals a text each, naming their constant, and states
+  the count in the refusal for too few clusters, its deltas 23 and 27; the one text is the rule here, a gap closed in code,
+  since a count is more than a bit about the data.) What it discloses is one bit about the
   sealed set, "its cluster structure does not meet the rule", and why that is no more than the agent may learn: the cluster
   values are fields of the sealed items that the person supplies with the data; the bit is decided from the multiset of
   cluster sizes alone, never from an input's text, a label, a prediction or a score; it is made at `register`, before any
@@ -2258,8 +2274,9 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   registration with guards that sets `pairing` is refused. A pack's scorers are total on the pack's smoke items, which the
   keeper scores with every scorer before it grants an attempt (a scorer defect then costs no alpha). A scorer used by a
   clause declares, in its pack entry (AN-17), either `resolution` (a positive number, the step of its scale) or
-  `continuous: true`, not both; a library scorer's declaration is part of the library. A pack entry that declares both or
-  neither is refused when the pack loads, and `register` refuses a clause whose scorer's `resolution` exceeds
+  `continuous: true`, not both; the scorers of the library (item-level shares) count as continuous and are never refused. A pack entry that declares both
+  is refused when the pack loads, `register` refuses a clause whose pack scorer declares neither, and refuses one whose
+  `resolution` exceeds
   `RESOLUTION_SHARE` (0.1) of the clause's margin (one tenth of the smallest margin it serves, decided by the owner,
   2026-12-04), in the `clauses` form whatever the number of clauses; the report states the resolution or "continuous".
   The first implementation printed "resolution not declared" and refused nothing, and had no `continuous` key (its review 4,
@@ -2323,13 +2340,14 @@ and the control pass of AN-26 then runs once per arm on the predictions that all
   level; the margin is a judgement confirmed under AN-18, not a measured tolerance." The known limit `guard_intervals`
   states what was measured, in the signed text: "Each clause's interval is a studentized cluster bootstrap at the
   one-sided level alpha_j of its attempt, and the keeper refuses fewer than 30 clusters, fewer than 25 effective
-  clusters ((sum of the cluster sizes)^2 / sum of their squares) and a largest cluster above [CAP] of the items. Measured through the implemented gate on 144,000 sets of
-  one item structure (450 items) that the keeper accepts, a clause at its boundary passed 0.9 to 1.4 times alpha_j, about
-  1.1 times on average, about 1.3 times in sets where one cluster holds 12% or more of the items, and up to 1.65 times for
-  heavy-tailed scores; a given set can be worse than the average. The level is approximate, was not measured for other
+  clusters ((sum of the cluster sizes)^2 / sum of their squares) and a largest cluster above 12% of the items.
+  Measured through the implemented gate on sets of one item structure (450 items) that the keeper accepts, with normal
+  scores, a clause at its boundary passed 0.9 to 1.3 times alpha_j (pooled 0.95 to 1.17, about 1.06 on average); the excess
+  begins at a largest cluster of 14%, which is refused. With heavy-tailed scores (t with 3 degrees of freedom) it passed
+  about 1.3 times on average and up to 1.7 times, which the rules above do not prevent and the keeper does not check; skewed
+  scores were conservative. A given set can be worse than the average. The level is approximate, was not measured for other
   structures, bounded scores or correlated clauses, and the cluster labels are fields of the data file, not checked by the
-  keeper." The figures are those of the maintainers' record, measured through the gate itself, before the cluster-share cap
-  ([MEASURED WITH CAP]: replaced by the cap table's figures when the value is entered).
+  keeper." The figures are those of the maintainers' record, measured through the gate itself.
   The known limit `guard_visibility` states the two limits of the previous bullet.
 - *Keys.* The baseline cache key (AN-8) includes every clause's evaluator, margin and interval variant.
 
@@ -2408,7 +2426,7 @@ rather than write a version 3 report that lacks the mandatory qualifiers and lim
 | AN-38 | Unchanged: no network, one writable output, read-only assets, no label in the container | Unchanged | Strengthened in one respect: an evaluator model's directory is bound by a hash and the pack and script by the environment hash, not by whatever the container holds. Weaker where the keeper's uid is the user's (same-user mode, AN-27), where the lock may be user-written (`user_added`) and where the stat comparison does not see a change that keeps size, time and inode |
 | AN-39 | Unchanged | Unchanged; AN-26's check runs for `seed_free`, sampled draws are a stated limit and a shared baseline draw makes the tests of later attempts dependent | Unchanged: the sampler schema and values are registered, hashed and named in the confirmation; a pack cannot widen them after registration |
 | AN-40 | Unchanged | Unchanged | Weakened on purpose: "correct" becomes "a property improved". The person's confirmation of the fixed sentence is recorded as coming from the owner's uid, and an agent with the user's shell can make it (AN-18); the protection is the pack the owner installed, the fixed sentence in the report and the headline qualifier |
-| AN-41 | Unchanged; the driver sees one of three statuses, CRASHED only for a crash after the grant, and what one attempt tells it is bounded by the ledger, not hidden | Touched: one test of a composite null per attempt at alpha_j. The null is "the candidate is not superior, or some guard's margin is violated". A PASS needs every clause to reject; under a true composite null at least one clause's null is true and that clause rejects with probability at most alpha_j if its interval has level alpha_j (intersection-union, §3.5), so the probability of a PASS is at most alpha_j if each interval has exactly its level, and the alpha is spent once. The intervals have it only approximately: with the studentized cluster interval and an effective number of clusters of at least 25 (which the keeper enforces) the measured probability that a clause at its boundary passes is 0.9 to 1.4 times alpha_j, about 1.1 on average, about 1.3 where one cluster holds 12% or more of the items and up to 1.65 for heavy-tailed scores, on the recipe's item structure through the implemented gate before the cluster-share cap ([MEASURED WITH CAP]) (§18.13.4; the BCa default measured 1.26 to 1.96, and below 25 effective clusters the studentized interval itself measured 1.1 to 3.1), so the mFDR statement is approximate, holds for this null as registered (clauses, scorers, margins, cluster key, interval) and says nothing about whether a margin is the right one. Joint power is not bounded by the product (§18.13.4) | The agent proposes; a pack-declared ceiling, the keeper-rendered sentence and the person's confirmation bound the margin; in same-user mode the confirmation is the owner uid's (AN-18) |
+| AN-41 | Unchanged; the driver sees one of three statuses, CRASHED only for a crash after the grant, and what one attempt tells it is bounded by the ledger, not hidden | Touched: one test of a composite null per attempt at alpha_j. The null is "the candidate is not superior, or some guard's margin is violated". A PASS needs every clause to reject; under a true composite null at least one clause's null is true and that clause rejects with probability at most alpha_j if its interval has level alpha_j (intersection-union, §3.5), so the probability of a PASS is at most alpha_j if each interval has exactly its level, and the alpha is spent once. The intervals have it only approximately: with the studentized cluster interval and an effective number of clusters of at least 25 (which the keeper enforces) the measured probability that a clause at its boundary passes, with a largest cluster of at most 12% of the items, is 0.9 to 1.3 times alpha_j, about 1.06 on average with normal scores, and about 1.3 on average and up to 1.7 with heavy-tailed scores, which no rule here prevents, on the recipe's item structure through the implemented gate (§18.13.4; the BCa default measured 1.26 to 1.96, and below 25 effective clusters the studentized interval itself measured 1.1 to 3.1), so the mFDR statement is approximate, holds for this null as registered (clauses, scorers, margins, cluster key, interval) and says nothing about whether a margin is the right one. Joint power is not bounded by the product (§18.13.4) | The agent proposes; a pack-declared ceiling, the keeper-rendered sentence and the person's confirmation bound the margin; in same-user mode the confirmation is the owner uid's (AN-18) |
 | AN-42 | Unchanged as to what is sealed; no claim that training never saw the sealed items is made for any reference project, and for public items the seal protects the choice among candidates only | Unchanged | The overlap check is the keeper's own function on a list that the user's statement hashes; it finds exact key matches in an honest statement and cannot find what training read |
 
 ## Notes for the overview and sibling documents
